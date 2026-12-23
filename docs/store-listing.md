@@ -79,7 +79,8 @@ history stay on the phone (`~/.local/share/org.zappy/harbour-zappy`); downloads 
 
 ## Note for the reviewers
 
-Many German streams are geo-blocked outside Germany. For a test from abroad, try first (they
-are broadcast for all of Europe, though we could only test from Germany): live **arte**, **tagesschau24**, **phoenix** and **3sat**; in the Mediathek,
-search for "tagesschau" and play or download a short show. Das Erste and ZDF may refuse some
+Many German streams are geo-blocked outside Germany. For a test from abroad, these are the
+most likely to work (Zappy was only tested from Germany): live **arte**, **tagesschau24**,
+**phoenix** and **3sat**; in the Mediathek, search for "tagesschau" and play or download a
+short show. Das Erste and ZDF may refuse some
 programmes abroad; that is the broadcasters' restriction, not an error in the app.
