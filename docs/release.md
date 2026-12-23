@@ -26,6 +26,9 @@ permissions". After the first push, check that the runners had room for the SDK 
 Zappy only uses what Harbour allows; `scripts/validate-rpm.sh` runs Jolla's own validator
 (CI does it for every architecture).
 
+The texts to paste (descriptions in English and German, privacy, a note for the reviewers)
+are in [store-listing.md](store-listing.md).
+
 Checklist before uploading at <https://harbour.jolla.com>:
 
 - [ ] `rpmvalidation` passes for aarch64 and armv7hl (and i486 if offered)
