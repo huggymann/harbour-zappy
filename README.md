@@ -75,16 +75,17 @@ Zappy needs Sailfish OS 5.1 or newer.
 - Continue watching: Zappy remembers where you stopped, also after a restart
 
 **Downloads**
-- Choose the quality; progress, cancel, retry, resume after an interruption
+- Their own quality (a default in Settings, changeable per show); progress, cancel, retry,
+  resume after an interruption
 - Wi-Fi only if you like; a notification when done
 - Saved to `Videos/Zappy` with the subtitles, so the Gallery finds them too; played from there
   without a connection
 
 **My shows**: continue watching, bookmarks and downloads in one place.
 
-**Settings**: start page (Live, Mediathek, My shows), qualities, downloads on Wi-Fi only, search
-history, player orientation, playing on in the background, subtitles, language (system, Deutsch,
-English).
+**Settings**: start page (Live, Mediathek, My shows), qualities, download quality, downloads on
+Wi-Fi only, search history, player orientation, playing on in the background, subtitles,
+language (system, Deutsch, English).
 
 ### Compared with Zapp
 

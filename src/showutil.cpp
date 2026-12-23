@@ -65,6 +65,42 @@ bool isDownloadable(const QString &url)
     return !url.isEmpty() && !path.endsWith(QLatin1String(".m3u8")) && !path.endsWith(QLatin1String(".csmil"));
 }
 
+QString exactVideoUrl(const QVariantMap &show, const QString &quality)
+{
+    if (quality == QLatin1String("high"))
+        return show.value(QStringLiteral("videoHd")).toString();
+    if (quality == QLatin1String("medium"))
+        return show.value(QStringLiteral("video")).toString();
+    if (quality == QLatin1String("low"))
+        return show.value(QStringLiteral("videoLow")).toString();
+    return QString();
+}
+
+QStringList downloadQualities(const QVariantMap &show)
+{
+    QStringList out;
+    for (const QString &q : { QStringLiteral("high"), QStringLiteral("medium"), QStringLiteral("low") })
+        if (isDownloadable(exactVideoUrl(show, q)))
+            out << q;
+    return out;
+}
+
+QString downloadQuality(const QVariantMap &show, const QString &preferred)
+{
+    const QStringList order { QStringLiteral("high"), QStringLiteral("medium"), QStringLiteral("low") };
+    const QStringList available = downloadQualities(show);
+    int start = order.indexOf(preferred);
+    if (start < 0)
+        start = 1;
+    for (int i = start; i < order.size(); ++i)
+        if (available.contains(order.at(i)))
+            return order.at(i);
+    for (int i = start - 1; i >= 0; --i)
+        if (available.contains(order.at(i)))
+            return order.at(i);
+    return QString();
+}
+
 QString fileBaseName(const QVariantMap &show, const QString &quality)
 {
     QString topic = show.value(QStringLiteral("topic")).toString().trimmed();

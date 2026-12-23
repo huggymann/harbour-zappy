@@ -31,7 +31,13 @@ public:
     QString directory() const;
 
     // quality: "low", "medium" or "high".
+    // quality: "high", "medium" or "low"; if the show has no downloadable file in it, the next
+    // lower one (else the next higher one) is downloaded, and recorded as what it is.
     Q_INVOKABLE void start(const QVariantMap &show, const QString &quality);
+    // The qualities of this show that can be downloaded, best first.
+    Q_INVOKABLE QStringList qualities(const QVariantMap &show) const;
+    // What start() would download for this preference ("" if nothing).
+    Q_INVOKABLE QString pick(const QVariantMap &show, const QString &preferred) const;
     Q_INVOKABLE void cancel(const QString &id);
     // Deletes the file and forgets the download.
     Q_INVOKABLE void remove(const QString &id);

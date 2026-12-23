@@ -23,6 +23,9 @@ Page {
         return q
     }
     property string quality: show ? app.qualityFor(show) : "medium"
+    // Downloads have their own quality: preset from Settings (or like playback), per show.
+    readonly property var downloadQualities: show ? downloads.qualities(show) : []
+    property string downloadQuality: show ? downloads.pick(show, settings.downloadQuality || quality) : ""
 
     function qualityName(q) {
         return q === "high" ? qsTrId("zappy-quality-high")
@@ -149,8 +152,8 @@ Page {
             ComboBox {
                 id: qualityCombo
                 visible: !page.downloaded && page.qualities.length > 1
-                //% "Quality"
-                label: qsTrId("zappy-quality")
+                //% "Playback quality"
+                label: qsTrId("zappy-quality-play")
                 currentIndex: Math.max(0, page.qualities.indexOf(page.quality))
                 menu: ContextMenu {
                     Repeater {
@@ -202,13 +205,30 @@ Page {
                 text: qsTrId("zappy-download-failed-reason").arg(page.info.dlError || "")
             }
 
+            ComboBox {
+                visible: !page.downloaded && !page.downloadBusy && !page.downloadFailed
+                         && page.downloadQualities.length > 1
+                //% "Download quality"
+                label: qsTrId("zappy-download-quality")
+                currentIndex: Math.max(0, page.downloadQualities.indexOf(page.downloadQuality))
+                menu: ContextMenu {
+                    Repeater {
+                        model: page.downloadQualities
+                        MenuItem {
+                            text: page.qualityName(modelData)
+                            onClicked: page.downloadQuality = modelData
+                        }
+                    }
+                }
+            }
+
             ButtonLayout {
                 Button {
                     visible: !page.downloaded && !page.downloadBusy && !page.downloadFailed
-                             && page.show && app.videoUrl(page.show, page.quality).indexOf(".m3u8") < 0
+                             && page.downloadQualities.length > 0
                     //% "Download"
                     text: qsTrId("zappy-download")
-                    onClicked: downloads.start(page.show, page.quality)
+                    onClicked: downloads.start(page.show, page.downloadQuality)
                 }
                 Button {
                     visible: page.downloadFailed
@@ -234,7 +254,7 @@ Page {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: !!page.show && !page.downloaded && !page.downloadBusy
-                         && app.videoUrl(page.show, page.quality).indexOf(".m3u8") >= 0
+                         && page.downloadQualities.length === 0
                 wrapMode: Text.Wrap
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeExtraSmall

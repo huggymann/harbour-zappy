@@ -83,11 +83,22 @@ QString DownloadManager::uniquePath(const QString &base, const QString &ext) con
     return path;
 }
 
-void DownloadManager::start(const QVariantMap &show, const QString &quality)
+QStringList DownloadManager::qualities(const QVariantMap &show) const
+{
+    return ShowUtil::downloadQualities(show);
+}
+
+QString DownloadManager::pick(const QVariantMap &show, const QString &preferred) const
+{
+    return ShowUtil::downloadQuality(show, preferred);
+}
+
+void DownloadManager::start(const QVariantMap &show, const QString &preferred)
 {
     const QString id = show.value(QStringLiteral("id")).toString();
-    const QString url = ShowUtil::videoUrl(show, quality);
-    if (id.isEmpty() || !ShowUtil::isDownloadable(url))
+    const QString quality = ShowUtil::downloadQuality(show, preferred);
+    const QString url = ShowUtil::exactVideoUrl(show, quality);
+    if (id.isEmpty() || quality.isEmpty())
         return;
     const int status = m_db->state(id).value(QStringLiteral("dlStatus")).toInt();
     if (status == Database::Running || status == Database::Queued || status == Database::Done)

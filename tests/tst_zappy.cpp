@@ -140,6 +140,24 @@ private slots:
     }
 
     // --- Shows and queries -------------------------------------------------------------
+    void downloadQualityChoice()
+    {
+        QVariantMap show;
+        show.insert(QStringLiteral("videoHd"), QStringLiteral("https://x/hd.mp4"));
+        show.insert(QStringLiteral("video"), QStringLiteral("https://x/master.m3u8")); // stream only
+        show.insert(QStringLiteral("videoLow"), QStringLiteral("https://x/low.mp4"));
+        QCOMPARE(ShowUtil::downloadQualities(show), QStringList({ QStringLiteral("high"), QStringLiteral("low") }));
+        QCOMPARE(ShowUtil::downloadQuality(show, QStringLiteral("high")), QStringLiteral("high"));
+        // medium is a stream: the next lower one, not the bigger file
+        QCOMPARE(ShowUtil::downloadQuality(show, QStringLiteral("medium")), QStringLiteral("low"));
+        show.remove(QStringLiteral("videoLow"));
+        // nothing lower: the next higher one
+        QCOMPARE(ShowUtil::downloadQuality(show, QStringLiteral("low")), QStringLiteral("high"));
+        QCOMPARE(ShowUtil::exactVideoUrl(show, QStringLiteral("high")), QStringLiteral("https://x/hd.mp4"));
+        show.remove(QStringLiteral("videoHd"));
+        QCOMPARE(ShowUtil::downloadQuality(show, QStringLiteral("high")), QString());
+    }
+
     void showFromApi()
     {
         const QJsonObject o{{"id", "abc"}, {"topic", "Tatort"}, {"title", "Väterchen Frost"}, {"channel", "WDR"},

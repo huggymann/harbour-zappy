@@ -1,8 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="de_DE">
 <context>
-    <name></name>
+    <name />
     <message id="zappy-program-info">
         <source>Programme info</source>
         <translation>Programminfo</translation>
@@ -88,7 +87,7 @@
         <translation>Ein Sender läuft nicht – was tun?</translation>
     </message>
     <message id="zappy-faq-noplay-a">
-        <source>Some channels and many shows can only be watched from Germany (geo-blocking). The connection may also be too slow or blocked. Try a lower quality in the player&apos;s menu, or share the link and open it in another player.</source>
+        <source>Some channels and many shows can only be watched from Germany (geo-blocking). The connection may also be too slow or blocked. Try a lower quality in the player's menu, or share the link and open it in another player.</source>
         <translation>Manche Sender und viele Sendungen sind nur aus Deutschland abrufbar (Geoblocking). Vielleicht ist die Verbindung auch zu langsam oder gesperrt. Versuche im Menü des Players eine niedrigere Qualität, oder teile den Link und öffne ihn in einem anderen Player.</translation>
     </message>
     <message id="zappy-faq-program-q">
@@ -96,7 +95,7 @@
         <translation>Warum fehlen bei manchen Sendern die Programminfos?</translation>
     </message>
     <message id="zappy-faq-program-a">
-        <source>Most channels have no public programme interface. Zappy uses the same service as the Android app Zapp, which reads the channels&apos; websites; that breaks now and then.</source>
+        <source>Most channels have no public programme interface. Zappy uses the same service as the Android app Zapp, which reads the channels' websites; that breaks now and then.</source>
         <translation>Die meisten Sender haben keine öffentliche Programm-Schnittstelle. Zappy nutzt denselben Dienst wie die Android-App Zapp, der die Webseiten der Sender ausliest; das klappt nicht immer.</translation>
     </message>
     <message id="zappy-faq-private-q">
@@ -112,7 +111,7 @@
         <translation>Warum fehlen Sendungen in der Mediathek oder erscheinen doppelt?</translation>
     </message>
     <message id="zappy-faq-mediathek-a">
-        <source>The Mediathek comes from MediathekViewWeb, which collects the broadcasters&apos; Mediatheks. Shows uploaded by several channels appear once per channel; shows the collector misses are missing here too.</source>
+        <source>The Mediathek comes from MediathekViewWeb, which collects the broadcasters' Mediatheks. Shows uploaded by several channels appear once per channel; shows the collector misses are missing here too.</source>
         <translation>Die Mediathek stammt von MediathekViewWeb, das die Mediatheken der Sender sammelt. Sendungen, die mehrere Sender hochladen, erscheinen einmal pro Sender; was dort fehlt, fehlt auch hier.</translation>
     </message>
     <message id="zappy-faq-downloads-q">
@@ -422,10 +421,7 @@
     </message>
     <message id="zappy-results" numerus="yes">
         <source>%n results</source>
-        <translation>
-            <numerusform>%n Ergebnis</numerusform>
-            <numerusform>%n Ergebnisse</numerusform>
-        </translation>
+        <translation><numerusform>%n Ergebnis</numerusform><numerusform>%n Ergebnisse</numerusform></translation>
     </message>
     <message id="zappy-history-remove">
         <source>Remove from history</source>
@@ -617,6 +613,22 @@
         <source>dd/MM/yyyy</source>
         <extracomment>Short date of a show (Qt date format)</extracomment>
         <translation>dd.MM.yyyy</translation>
+    </message>
+    <message id="zappy-download-quality">
+        <source>Download quality</source>
+        <translation>Download-Qualität</translation>
+    </message>
+    <message id="zappy-settings-download-quality-desc">
+        <source>Preselected on a show's page. If a show doesn't offer it, the next lower quality is downloaded.</source>
+        <translation>Vorauswahl auf der Seite einer Sendung. Bietet eine Sendung sie nicht an, wird die nächstniedrigere Qualität geladen.</translation>
+    </message>
+    <message id="zappy-quality-like-playback">
+        <source>Like playback</source>
+        <translation>Wie bei der Wiedergabe</translation>
+    </message>
+    <message id="zappy-quality-play">
+        <source>Playback quality</source>
+        <translation>Wiedergabequalität</translation>
     </message>
 </context>
 </TS>

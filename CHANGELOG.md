@@ -3,6 +3,12 @@
 All notable changes to Zappy. The format follows [Keep a Changelog](https://keepachangelog.com),
 versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- **Download quality** of its own: Settings → Network → Download quality (like playback,
+  high, medium, low) presets a new "Download quality" menu on a show's page; the old menu
+  there is now "Playback quality". A quality the show lacks falls back to the next lower one.
+
 ## [0.1.0] - 2026-12-23
 
 The first version.

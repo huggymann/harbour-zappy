@@ -126,6 +126,21 @@ Page {
                     }
                 }
             }
+            ComboBox {
+                readonly property var values: ["", "high", "medium", "low"]
+                //% "Download quality"
+                label: qsTrId("zappy-download-quality")
+                //% "Preselected on a show's page. If a show doesn't offer it, the next lower quality is downloaded."
+                description: qsTrId("zappy-settings-download-quality-desc")
+                currentIndex: Math.max(0, values.indexOf(settings.downloadQuality))
+                menu: ContextMenu {
+                    //% "Like playback"
+                    MenuItem { text: qsTrId("zappy-quality-like-playback"); onClicked: settings.downloadQuality = "" }
+                    MenuItem { text: qsTrId("zappy-quality-high"); onClicked: settings.downloadQuality = "high" }
+                    MenuItem { text: qsTrId("zappy-quality-medium"); onClicked: settings.downloadQuality = "medium" }
+                    MenuItem { text: qsTrId("zappy-quality-low"); onClicked: settings.downloadQuality = "low" }
+                }
+            }
             TextSwitch {
                 //% "Download only on Wi-Fi"
                 text: qsTrId("zappy-settings-download-wifi")

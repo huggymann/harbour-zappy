@@ -29,6 +29,8 @@ class Settings : public QObject
     // Video height cap: 0 = best, 720, 540, 360; mobile also -1 = ask before playing.
     Q_PROPERTY(int qualityWifi READ qualityWifi WRITE setQualityWifi NOTIFY qualityWifiChanged)
     Q_PROPERTY(int qualityMobile READ qualityMobile WRITE setQualityMobile NOTIFY qualityMobileChanged)
+    // Preset of a show page's download quality: "" = like playback, "high", "medium" or "low".
+    Q_PROPERTY(QString downloadQuality READ downloadQuality WRITE setDownloadQuality NOTIFY downloadQualityChanged)
     Q_PROPERTY(bool downloadWifiOnly READ downloadWifiOnly WRITE setDownloadWifiOnly NOTIFY downloadWifiOnlyChanged)
     Q_PROPERTY(bool searchHistory READ searchHistory WRITE setSearchHistory NOTIFY searchHistoryChanged)
     Q_PROPERTY(bool landscapePlayer READ landscapePlayer WRITE setLandscapePlayer NOTIFY landscapePlayerChanged)
@@ -42,6 +44,7 @@ class Settings : public QObject
     ZAPPY_SETTING(QString, startPage, setStartPage, "ui/startPage", QStringLiteral("live"))
     ZAPPY_SETTING(int, qualityWifi, setQualityWifi, "network/qualityWifi", 0)
     ZAPPY_SETTING(int, qualityMobile, setQualityMobile, "network/qualityMobile", 360)
+    ZAPPY_SETTING(QString, downloadQuality, setDownloadQuality, "downloads/quality", QString())
     ZAPPY_SETTING(bool, downloadWifiOnly, setDownloadWifiOnly, "network/downloadWifiOnly", true)
     ZAPPY_SETTING(bool, searchHistory, setSearchHistory, "data/searchHistory", true)
     ZAPPY_SETTING(bool, landscapePlayer, setLandscapePlayer, "player/landscape", true)
@@ -60,6 +63,7 @@ signals:
     void startPageChanged();
     void qualityWifiChanged();
     void qualityMobileChanged();
+    void downloadQualityChanged();
     void downloadWifiOnlyChanged();
     void searchHistoryChanged();
     void landscapePlayerChanged();

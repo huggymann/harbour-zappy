@@ -5,6 +5,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 namespace ShowUtil {
@@ -17,6 +18,13 @@ QString videoUrl(const QVariantMap &show, const QString &quality);
 // The best quality not above maxHeight (0 = best): "high", "medium" or "low".
 QString qualityForCap(const QVariantMap &show, int maxHeight);
 bool isDownloadable(const QString &url);
+// The qualities ("high", "medium", "low") whose own file can be downloaded, best first.
+QStringList downloadQualities(const QVariantMap &show);
+// preferred if it can be downloaded, else the next lower one, else the next higher one;
+// "" if nothing can be downloaded.
+QString downloadQuality(const QVariantMap &show, const QString &preferred);
+// The URL of exactly that quality ("" if the show has none).
+QString exactVideoUrl(const QVariantMap &show, const QString &quality);
 // "<topic> - <title> (<quality>)" without characters file systems or players dislike.
 QString fileBaseName(const QVariantMap &show, const QString &quality);
 
