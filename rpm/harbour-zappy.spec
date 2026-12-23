@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-only
+Name:       harbour-zappy
+Summary:    German public television: live streams and Mediathek
+Version:    0.1.0
+Release:    1
+License:    GPLv3
+URL:        https://github.com/huggymann/harbour-zappy
+Source0:    %{name}-%{version}.tar.bz2
+Requires:   sailfishsilica-qt5 >= 0.10.9
+Requires:   qt5-qtmultimedia
+Requires:   qt5-qtdeclarative-import-multimedia
+Requires:   nemo-qml-plugin-notifications-qt5
+# Lock screen and headset controls (MPRIS).
+Requires:   amber-qml-plugin-mpris
+BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
+BuildRequires:  pkgconfig(Qt5Core)
+BuildRequires:  pkgconfig(Qt5Qml)
+BuildRequires:  pkgconfig(Qt5Quick)
+BuildRequires:  pkgconfig(Qt5Network)
+BuildRequires:  pkgconfig(Qt5Sql)
+BuildRequires:  pkgconfig(Qt5Xml)
+BuildRequires:  desktop-file-utils
+
+%description
+Watch German public television on Sailfish OS: live streams of more than 30
+channels (ARD, ZDF, arte, 3sat, the regional channels and more) with the
+current programme, and the Mediathek of the public broadcasters: search,
+stream in your chosen quality with subtitles, download for offline viewing,
+bookmarks and continue watching. Inspired by the Android app Zapp. Not
+affiliated with MediathekView, Zapp or any broadcaster.
+
+# Metadata for SailfishOS:Chum (github.com/sailfishos-chum/main, Metadata.md).
+%if 0%{?_chum}
+Title: Zappy
+Type: desktop-application
+Categories:
+ - AudioVideo
+ - Video
+ - TV
+ - Player
+Custom:
+  Repo: https://github.com/huggymann/harbour-zappy
+PackageIcon: https://github.com/huggymann/harbour-zappy/raw/main/icons/172x172/harbour-zappy.png
+Screenshots:
+ - https://github.com/huggymann/harbour-zappy/raw/main/docs/screenshots/live.png
+ - https://github.com/huggymann/harbour-zappy/raw/main/docs/screenshots/mediathek.png
+ - https://github.com/huggymann/harbour-zappy/raw/main/docs/screenshots/show.png
+AIRating: V
+AINote: Written with Claude (Anthropic) under the maintainer's direction; tested on a phone
+Links:
+  Homepage: https://github.com/huggymann/harbour-zappy
+  Help: https://github.com/huggymann/harbour-zappy#faq
+  Bugtracker: https://github.com/huggymann/harbour-zappy/issues
+%endif
+
+%prep
+%setup -q -n %{name}-%{version}
+
+%build
+%qmake5
+%make_build
+
+%install
+%qmake5_install
+desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/applications \
+    %{buildroot}%{_datadir}/applications/*.desktop
+
+%files
+%defattr(-,root,root,-)
+%{_bindir}/%{name}
+%{_datadir}/%{name}
+%{_datadir}/applications/%{name}.desktop
+%{_datadir}/icons/hicolor/*/apps/%{name}.png
+
+%changelog
+* Wed Dec 23 2026 Zappy contributors - 0.1.0-1
+- Stage 0/1: live TV with programme info, player, cover, lock screen controls

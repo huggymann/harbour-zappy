@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=harbour-zappy
+Exec=harbour-zappy
+Name=Zappy
+Comment=German public TV: live and Mediathek
+Comment[de]=Öffentlich-rechtliches Fernsehen: live und Mediathek
+
+[X-Sailjail]
+Permissions=Internet;Audio;Videos
+OrganizationName=org.zappy
+ApplicationName=harbour-zappy

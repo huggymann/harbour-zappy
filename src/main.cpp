@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <QDir>
+#include <QGuiApplication>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickView>
+#include <QScopedPointer>
+#include <QSettings>
+#include <QtQml>
+
+#include <sailfishapp.h>
+
+#include "channelmodel.h"
+#include "database.h"
+#include "downloadmanager.h"
+#include "hlsresolver.h"
+#include "mediathekmodel.h"
+#include "network.h"
+#include "settings.h"
+#include "showlistmodel.h"
+#include "subtitles.h"
+
+namespace {
+// Settings → Language: set the locale before SailfishApp loads the translations for it.
+// (QStandardPaths needs the application object, which must not exist yet.)
+void applyLanguage()
+{
+    const QString file = QDir::homePath() + QStringLiteral("/.config/org.zappy/harbour-zappy/settings.ini");
+    const QString lang = QSettings(file, QSettings::IniFormat).value(QStringLiteral("ui/language")).toString();
+    if (lang == QLatin1String("de")) {
+        qputenv("LANG", "de_DE.UTF-8");
+        qputenv("LC_ALL", "de_DE.UTF-8");
+    } else if (lang == QLatin1String("en")) {
+        qputenv("LANG", "en_GB.UTF-8");
+        qputenv("LC_ALL", "en_GB.UTF-8");
+    }
+}
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    applyLanguage();
+
+    QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
+    // Must match the .desktop's X-Sailjail OrganizationName/ApplicationName: Sailjail only lets
+    // the app write below ~/.local/share/org.zappy/harbour-zappy (and the matching config/cache).
+    app->setOrganizationName(QStringLiteral("org.zappy"));
+    app->setApplicationName(QStringLiteral("harbour-zappy"));
+    app->setApplicationVersion(QStringLiteral(APP_VERSION));
+
+    qmlRegisterType<MediathekModel>("harbour.zappy", 1, 0, "MediathekModel");
+    qmlRegisterType<ShowListModel>("harbour.zappy", 1, 0, "ShowListModel");
+    qmlRegisterType<SubtitleTrack>("harbour.zappy", 1, 0, "SubtitleTrack");
+    qmlRegisterUncreatableType<Database>("harbour.zappy", 1, 0, "Database", QStringLiteral("use db"));
+
+    Settings settings;
+    Network network;
+    Database db;
+    ChannelModel allChannels(&settings, SailfishApp::pathTo(QStringLiteral("data")).toLocalFile());
+    VisibleChannels channels(&allChannels);
+    DownloadManager downloads(&db, &network, &settings);
+    HlsResolver hls;
+
+    QScopedPointer<QQuickView> view(SailfishApp::createView());
+    QQmlContext *ctx = view->rootContext();
+    ctx->setContextProperty(QStringLiteral("settings"), &settings);
+    ctx->setContextProperty(QStringLiteral("network"), &network);
+    ctx->setContextProperty(QStringLiteral("db"), &db);
+    ctx->setContextProperty(QStringLiteral("allChannels"), &allChannels);
+    ctx->setContextProperty(QStringLiteral("channels"), &channels);
+    ctx->setContextProperty(QStringLiteral("downloads"), &downloads);
+    ctx->setContextProperty(QStringLiteral("hls"), &hls);
+    ctx->setContextProperty(QStringLiteral("appVersion"), QStringLiteral(APP_VERSION));
+    ctx->setContextProperty(QStringLiteral("mediathekChannels"), MediathekModel::availableChannels());
+    // Development aid: start with this channel playing (docs/testing.md).
+    ctx->setContextProperty(QStringLiteral("autoplay"), QString::fromUtf8(qgetenv("ZAPPY_AUTOPLAY")));
+    view->setSource(SailfishApp::pathToMainQml());
+    view->show();
+
+    return app->exec();
+}
