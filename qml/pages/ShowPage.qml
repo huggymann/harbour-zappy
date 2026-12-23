@@ -111,7 +111,7 @@ Page {
                 Label {
                     visible: !!page.show && !!page.show.subtitle
                     //% "Subtitles"
-                    text: "▭ " + qsTrId("zappy-subtitles")
+                    text: "· " + qsTrId("zappy-subtitles")
                     color: Theme.secondaryHighlightColor
                     font.pixelSize: Theme.fontSizeSmall
                 }

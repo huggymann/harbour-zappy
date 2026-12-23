@@ -1,0 +1,46 @@
+# Zappy (harbour-zappy) — standing brief
+
+Native Sailfish OS app for German public television: live streams of the public broadcasters,
+the Mediathek (MediathekViewWeb), downloads, bookmarks and continue watching. Follows the
+feature set of the Android app [Zapp](https://github.com/mediathekview/zapp) (MIT), rebuilt
+from scratch with Silica. Not affiliated with Zapp, MediathekView or any broadcaster.
+Plan, stages and the feature map: `docs/PLAN.md`; decisions: `docs/decisions/`.
+
+## Working rules
+
+- Builds and tests only through Docker: `scripts/sdk-build.sh`, `scripts/test.sh`,
+  `scripts/validate-rpm.sh`, `scripts/check-package.sh` (docs/build.md).
+- Test phone: Xperia 10 III (aarch64), Sailfish OS 5.1. A change to playback is tested there,
+  including switching channels many times in a row (docs/testing.md).
+- One package for the Jolla Store and Chum (ADR 0006): only Harbour-allowed libraries and QML
+  imports; `rpmvalidation` must pass. No background service.
+- No phone IP, password or token in the repository, in git config or in a package
+  (`check-package.sh` looks).
+- Every user-visible text: `qsTrId("zappy-…")` with `//%` English, then
+  `scripts/update-translations.sh` and the German in `translations/harbour-zappy-de.ts`.
+  Every new QML component goes into `qml/components/qmldir`.
+- Channel tiles are colour and name only; no broadcaster logos (ADR 0004).
+
+## Stack
+
+| Layer | Where |
+|---|---|
+| Qt 5.6 / C++14: HTTP, network state, settings, channel and Mediathek models, SQLite, HLS resolver, subtitles, downloads | `src/` |
+| QML + Silica; the player and its logic live in `qml/harbour-zappy.qml` | `qml/` |
+| RPM via `mb2` in the coderus SDK image, pinned by digest | `rpm/`, `harbour-zappy.pro`, `scripts/` |
+
+## Facts that cost time to find
+
+- Playback: QtMultimedia → GStreamer playbin with the **legacy** `hlsdemux` and Android's
+  hardware decoders (`droidvdec`). Zappy writes a filtered master playlist to the cache: one
+  variant, one audio rendition, absolute URIs (ADR 0002). Several variants → adaptive switching
+  → `droidvdec` rebuilds the codec → MediaCodec aborts the app (SIGABRT, exit 134). Audio goes
+  through `avdec_aac` (`GST_PLUGIN_FEATURE_RANK=droidadec:NONE`, set in `main.cpp`).
+- APIs (ADR 0003): `https://api.zapp.mediathekview.de/v1/channelInfoList` and
+  `/v1/shows/{id}` for the programme; MediathekViewWeb `POST https://mediathekviewweb.de/api/query`
+  with `Content-Type: text/plain`, `future: false`. Timestamps are UTC seconds.
+- Subtitles: EBU-TT files carry a 10-hour tape offset; `Subtitles::parse` removes it.
+- Sailjail: `OrganizationName=org.zappy`, `ApplicationName=harbour-zappy` (must match
+  `main.cpp`); writable: `~/.config|.cache|.local/share/org.zappy/harbour-zappy`, `~/Videos`.
+- Qt's log goes to the journal, not stderr: `devel-su journalctl -f`.
+- Theme icons that don't exist on 5.1: `icon-s-play`, `icon-m-30s-forward`.

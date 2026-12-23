@@ -41,7 +41,7 @@ Page {
         {
             //% "How do I change the quality?"
             q: qsTrId("zappy-faq-quality-q"),
-            //% "Settings → Network sets the highest quality for Wi-Fi and for mobile data. Live streams then adapt to your connection below that. In the player, pull down → Quality."
+            //% "Settings → Network sets the highest quality for Wi-Fi and for mobile data; Zappy plays the best stream up to that. If a channel stutters, choose a lower quality: in the player, pull down → Quality."
             a: qsTrId("zappy-faq-quality-a")
         }
     ]

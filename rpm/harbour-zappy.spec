@@ -22,7 +22,7 @@ BuildRequires:  pkgconfig(Qt5Xml)
 BuildRequires:  desktop-file-utils
 
 %description
-Watch German public television on Sailfish OS: live streams of more than 30
+Watch German public television on Sailfish OS: live streams of 30
 channels (ARD, ZDF, arte, 3sat, the regional channels and more) with the
 current programme, and the Mediathek of the public broadcasters: search,
 stream in your chosen quality with subtitles, download for offline viewing,
@@ -75,4 +75,4 @@ desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/application
 
 %changelog
 * Wed Dec 23 2026 Zappy contributors - 0.1.0-1
-- Stage 0/1: live TV with programme info, player, cover, lock screen controls
+- First version: live TV, Mediathek, downloads; German and English

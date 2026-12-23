@@ -1,6 +1,6 @@
 # harbour-zappy — plan
 
-Zappy is a native Sailfish OS app for German public television: live streams of more than 30
+Zappy is a native Sailfish OS app for German public television: live streams of 30
 public broadcasters (ARD, ZDF, arte, 3sat, the regional ARD channels, …), the shared Mediathek
 of the public broadcasters (search, stream, download) and personal lists (bookmarks, continue
 watching, downloads). It follows the feature set of the Android app
@@ -23,8 +23,8 @@ Feature inventory from Zapp's source (`mediathekview/zapp`, Nov 2026).
 | Live tab: grid of ~30 channels with logo, current show, progress | bundled `channels.json`; `api.zapp.mediathekview.de/v1/shows/{id}` | Channel grid (portrait 2 columns, landscape 4), channel colour tile with name, current show and progress bar | 1 |
 | Fresh stream URLs from the backend | `…/v1/channelInfoList` | Same, cached on disk, bundled list as fallback | 1 |
 | Live player: fullscreen, controls, program info sheet | HLS master playlists | Player page (landscape by default), tap shows controls, pull-down menu, program info | 1 |
-| Quick channel switching | — | Previous/next channel buttons in the player, swipe up/down in fullscreen | 1 |
-| Adaptive streaming, quality per network (Wi-Fi / mobile, "disabled on mobile") | HLS variants | Own HLS master parser: picks a variant by setting (auto, low, medium, high); mobile data may be off | 1, 5 |
+| Quick channel switching | — | Previous/next channel buttons in the player, next channel from the cover and the lock screen | 1 |
+| Adaptive streaming, quality per network (Wi-Fi / mobile, "disabled on mobile") | HLS variants | Own HLS master filter: a quality cap per network (best, 720p, 540p, 360p; mobile: also "ask first"), one variant (ADR 0002) | 1, 5 |
 | Background playback + media notification | ExoPlayer service | Sailfish keeps running apps alive: audio continues when minimised; cover with actions; MPRIS for lock screen and headset | 1 |
 | Keep screen on while playing | — | `Nemo.KeepAlive` DisplayBlanking | 1 |
 | Share stream / show | Android intent | `Sailfish.Share` (link), copy link, open in browser | 1, 2 |
@@ -37,7 +37,7 @@ Feature inventory from Zapp's source (`mediathekview/zapp`, Nov 2026).
 | Downloads: quality choice, progress, cancel, delete, Wi-Fi only, retry, notifications | WorkManager, MediaStore | In-app download manager (QNetworkAccessManager, HTTP range resume) into `~/Videos/Zappy`, progress in the list, notifications via `Nemo.Notifications`, Wi-Fi-only setting | 4 |
 | Play downloaded show offline | — | Player uses the local file when downloaded | 4 |
 | Sleep timer | — | Player menu: 15/30/45/60/90 min, "almost over" notice, extend | 5 |
-| Settings: start tab, stream quality (Wi-Fi / mobile), downloads on Wi-Fi only, search history on/off, landscape lock, channel selection and order | SharedPreferences | Settings page (`Nemo.Configuration`), channel selection page (show/hide, move) | 5 |
+| Settings: start tab, stream quality (Wi-Fi / mobile), downloads on Wi-Fi only, search history on/off, landscape lock, channel selection and order | SharedPreferences | Settings page (QSettings in the app's config dir), channel selection page (show/hide, move) | 5 |
 | About, FAQ, changelog | raw markdown | About page with FAQ, licences, credits | 5 |
 | Dark/light theme, dynamic colours | Material | Follows the Sailfish ambience (Silica Theme) — nothing to do | — |
 | Picture-in-picture | Android | Sailfish has none. Instead: the **cover shows the running live channel/show** and keeps playing; cover actions play/pause and next channel | 1 |
@@ -90,15 +90,15 @@ docs/           PLAN.md, decisions/, build.md, release.md, chum.md, harbour.md
 Each stage ends with an aarch64 RPM installed on the Xperia 10 III, checked there (logs over
 SSH), committed and pushed.
 
-| Stage | Content | Done when |
-|---|---|---|
-| 0 | Skeleton: .pro, spec, desktop (Sailjail), icons, Docker build for 3 arches, deploy script, `rpmvalidation` passes | App starts on the phone, validator passes |
-| 1 | Live TV: channel repository + backend refresh, program info, channel grid, player (HLS, variant choice, controls, prev/next channel, landscape, keep screen on), cover with actions, MPRIS | Das Erste, ZDF, arte play on the phone; lock screen controls work |
-| 2 | Mediathek: list, paging, sections, search with filters, detail page, quality choice, play VOD with seek, subtitles, share/website | Search "tatort", play in HD with subtitles |
-| 3 | Personal: SQLite, bookmarks, continue watching with resume, search history | Resume after app restart |
-| 4 | Downloads: manager, quality choice, progress, cancel/delete, Wi-Fi only, notifications, offline play | Download a show, play it in flight mode |
-| 5 | Settings (start page, qualities, Wi-Fi only, history, landscape, channel selection/order), sleep timer, About/FAQ | All settings take effect |
-| 6 | Release: German + English, README, CI, release workflow, Chum metadata, Harbour checklist, v1.0.0 | Tag v1.0.0, RPMs on GitHub |
+| Stage | Content | Done when | Status (2026-12-23) |
+|---|---|---|---|
+| 0 | Skeleton: .pro, spec, desktop (Sailjail), icons, Docker build for 3 arches, deploy script, `rpmvalidation` passes | App starts on the phone, validator passes | done |
+| 1 | Live TV: channel repository + backend refresh, program info, channel grid, player (HLS, variant choice, controls, prev/next channel, landscape, keep screen on), cover with actions, MPRIS | Das Erste, ZDF, arte play on the phone; lock screen controls work | done; zap crash fixed (ADR 0002) |
+| 2 | Mediathek: list, paging, sections, search with filters, detail page, quality choice, play VOD with seek, subtitles, share/website | Search "tatort", play in HD with subtitles | done |
+| 3 | Personal: SQLite, bookmarks, continue watching with resume, search history | Resume after app restart | done |
+| 4 | Downloads: manager, quality choice, progress, cancel/delete, Wi-Fi only, notifications, offline play | Download a show, play it in flight mode | done (tested on Wi-Fi) |
+| 5 | Settings (start page, qualities, Wi-Fi only, history, landscape, channel selection/order), sleep timer, About/FAQ | All settings take effect | done (not every setting checked on the phone) |
+| 6 | Release: German + English, README, CI, release workflow, Chum metadata, Harbour checklist, first version | Tag, RPMs on GitHub | ready: everything but the tag (docs/release.md) |
 
 ## 5. Rules (Store and Chum)
 
