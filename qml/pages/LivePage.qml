@@ -23,17 +23,26 @@ Page {
 
         readonly property int columns: page.isPortrait ? 2 : 4
 
-        anchors.fill: parent
-        cellWidth: Math.floor((width - 2 * Theme.horizontalPageMargin + Theme.paddingSmall) / columns)
+        // Inset by the page margin; the header reaches back to the page's edges.
+        readonly property real sideMargin: Theme.horizontalPageMargin - Theme.paddingSmall / 2
+        x: sideMargin
+        width: parent.width - 2 * sideMargin
+        height: parent.height
+        cellWidth: Math.floor(width / columns)
         cellHeight: Math.round(cellWidth * 0.72)
-        leftMargin: Theme.horizontalPageMargin - Theme.paddingSmall / 2
-        rightMargin: leftMargin
         model: channels
 
-        header: PageHeader {
-            //% "Live"
-            title: qsTrId("zappy-live")
-            description: "Zappy"
+        header: Item {
+            width: grid.width
+            height: header.height
+            PageHeader {
+                id: header
+                x: -grid.x
+                width: page.width
+                //% "Live"
+                title: qsTrId("zappy-live")
+                description: "Zappy"
+            }
         }
 
         PullDownMenu {

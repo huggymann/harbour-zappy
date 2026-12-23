@@ -52,8 +52,9 @@ QJsonObject MediathekModel::requestBody(const QString &query, const QStringList 
         {QStringLiteral("queries"), queries},
         {QStringLiteral("sortBy"), QStringLiteral("timestamp")},
         {QStringLiteral("sortOrder"), QStringLiteral("desc")},
-        // Like Zapp: shows published ahead of their air date are included.
-        {QStringLiteral("future"), true},
+        // Unlike Zapp: entries dated in the future are left out; the index has stray ones
+        // years ahead (2027, 2030 seen on 2026-12-23) that would sit on top of the list.
+        {QStringLiteral("future"), false},
         {QStringLiteral("offset"), offset},
         {QStringLiteral("size"), size},
         {QStringLiteral("duration_min"), qMax(0, minMinutes) * 60},

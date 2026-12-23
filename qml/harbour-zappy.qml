@@ -179,9 +179,11 @@ ApplicationWindow {
 
     Component.onCompleted: {
         allChannels.refreshPrograms()
-        if (autoplay) {
-            playChannel(autoplay)
+        if (dev.autoplay) {
+            playChannel(dev.autoplay)
             openPlayer()
+        } else if (dev.page || dev.search) {
+            pageStack.push(Qt.resolvedUrl("pages/" + (dev.page || "SearchPage.qml")), {}, PageStackAction.Immediate)
         } else if (settings.startPage === "mediathek" || settings.startPage === "personal")
             startPageTimer.start()
     }

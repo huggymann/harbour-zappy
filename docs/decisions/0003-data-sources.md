@@ -17,5 +17,8 @@ Same public endpoints Zapp uses, nothing else:
   operators can tell the traffic apart. No personal data is sent; no analytics.
 - Program info is cached until the show's `endTime`, then refetched (only for visible channels,
   at most once a minute per channel).
+- Mediathek queries send `"future": false` (Zapp sends `true`): the index holds stray entries
+  dated years ahead (2027, 2030 on 2026-12-23) that would otherwise top the newest list.
+- `timestamp` is real UTC (Tatort 22 Dec 2026: 19:15 UTC = 20:15 in Berlin); shown in local time.
 - Geo-blocking: some streams work only from Germany. The app says so in the error text and FAQ;
   no workaround.

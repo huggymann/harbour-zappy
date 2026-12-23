@@ -84,8 +84,9 @@ Page {
                 onClicked: pageStack.push(Qt.resolvedUrl("SleepTimerPage.qml"))
             }
             MenuItem {
-                //% "Programme info"
-                text: page.show ? qsTrId("zappy-show-info") : qsTrId("zappy-program-info")
+                //% "About this show"
+                readonly property string showInfo: qsTrId("zappy-show-info")
+                text: page.show ? showInfo : qsTrId("zappy-program-info")
                 onClicked: {
                     if (page.show)
                         pageStack.push(Qt.resolvedUrl("ShowPage.qml"), { show: page.show, fromPlayer: true })

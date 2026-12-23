@@ -72,8 +72,13 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("hls"), &hls);
     ctx->setContextProperty(QStringLiteral("appVersion"), QStringLiteral(APP_VERSION));
     ctx->setContextProperty(QStringLiteral("mediathekChannels"), MediathekModel::availableChannels());
-    // Development aid: start with this channel playing (docs/testing.md).
-    ctx->setContextProperty(QStringLiteral("autoplay"), QString::fromUtf8(qgetenv("ZAPPY_AUTOPLAY")));
+    // Development aids for testing on a phone over SSH (docs/testing.md).
+    QVariantMap dev;
+    dev.insert(QStringLiteral("autoplay"), QString::fromUtf8(qgetenv("ZAPPY_AUTOPLAY")));
+    dev.insert(QStringLiteral("page"), QString::fromUtf8(qgetenv("ZAPPY_PAGE")));
+    dev.insert(QStringLiteral("search"), QString::fromUtf8(qgetenv("ZAPPY_SEARCH")));
+    dev.insert(QStringLiteral("openFirst"), QString::fromUtf8(qgetenv("ZAPPY_OPEN_FIRST")));
+    ctx->setContextProperty(QStringLiteral("dev"), dev);
     view->setSource(SailfishApp::pathToMainQml());
     view->show();
 

@@ -51,20 +51,27 @@ function day(isoDay) {
     if (sameDay(d, tomorrow))
         //% "Tomorrow"
         return qsTrId("zappy-day-tomorrow")
-    var long = d.getFullYear() === now.getFullYear() ? "dddd, d. MMMM" : "dddd, d. MMMM yyyy"
-    return Qt.formatDate(d, long)
+    //: Date format of day sections (Qt date format), this year
+    //% "dddd, d MMMM"
+    var thisYear = qsTrId("zappy-day-format")
+    //: Date format of day sections (Qt date format), other years
+    //% "dddd, d MMMM yyyy"
+    var otherYear = qsTrId("zappy-day-format-year")
+    return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? thisYear : otherYear)
 }
 
 function time(date) {
     return date ? Qt.formatTime(date, "hh:mm") : ""
 }
 
-// Unix seconds → "21.12.2026, 20:15"
+// Unix seconds → "21.12.2026, 20:15" / "21/12/2026, 20:15"
 function dateTime(seconds) {
     if (!seconds)
         return ""
     var d = new Date(seconds * 1000)
-    return Qt.formatDate(d, "dd.MM.yyyy") + ", " + Qt.formatTime(d, "hh:mm")
+    //: Short date of a show (Qt date format)
+    //% "dd/MM/yyyy"
+    return Qt.formatDate(d, qsTrId("zappy-date-short")) + ", " + Qt.formatTime(d, "hh:mm")
 }
 
 function size(bytes) {

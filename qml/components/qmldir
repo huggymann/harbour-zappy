@@ -1,0 +1,5 @@
+singleton FilterText 1.0 FilterText.qml
+ChannelBadge 1.0 ChannelBadge.qml
+ChannelTile 1.0 ChannelTile.qml
+MediaControls 1.0 MediaControls.qml
+ShowItem 1.0 ShowItem.qml
