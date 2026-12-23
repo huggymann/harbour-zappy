@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 Name:       harbour-zappy
 Summary:    German public television: live streams and Mediathek
-Version:    0.1.0
+Version:    0.2.0
 Release:    1
 License:    GPLv3
 URL:        https://github.com/huggymann/harbour-zappy
@@ -74,5 +74,7 @@ desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/application
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Wed Dec 23 2026 Zappy contributors - 0.2.0-1
+- Download quality of its own, preset in Settings, changeable per show
 * Wed Dec 23 2026 Zappy contributors - 0.1.0-1
 - First version: live TV, Mediathek, downloads; German and English
