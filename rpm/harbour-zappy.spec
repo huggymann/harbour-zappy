@@ -62,6 +62,7 @@ Links:
 
 %install
 %qmake5_install
+strip %{buildroot}%{_bindir}/%{name}
 desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/applications \
     %{buildroot}%{_datadir}/applications/*.desktop
 

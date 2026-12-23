@@ -18,7 +18,7 @@ for ARCH in $ARCHES; do
       B=$HOME/build
       mkdir -p $B
       (cd /src && tar cf - --exclude=./RPMS --exclude=./.git --exclude=./tests/build .) | tar xf - -C $B
-      cd $B && mb2 -t SailfishOS-$SFOS-$ARCH build >&2
+      cd $B && mb2 -t SailfishOS-$SFOS-$ARCH build </dev/null >&2
       tar cf - -C $B/RPMS .' | tar xf - -C "$OUT"
 done
 ls -1 "$OUT"/*.rpm

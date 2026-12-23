@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -35,11 +36,24 @@ void applyLanguage()
         qputenv("LC_ALL", "en_GB.UTF-8");
     }
 }
+// Audio through the software AAC decoder of gstreamer1.0-libav (part of Sailfish's base system)
+// instead of Android's hardware one (droidadec): switching channels while droidadec flushes
+// makes Android's MediaCodec abort the process ("codec_looper", SIGABRT; seen on the
+// Xperia 10 III, SFOS 5.1). Video keeps the hardware decoder. docs/decisions/0002-playback.md
+void preferSoftwareAudio()
+{
+    if (!qEnvironmentVariableIsEmpty("GST_PLUGIN_FEATURE_RANK"))
+        return;
+    if (QFile::exists(QStringLiteral("/usr/lib64/gstreamer-1.0/libgstlibav.so"))
+        || QFile::exists(QStringLiteral("/usr/lib/gstreamer-1.0/libgstlibav.so")))
+        qputenv("GST_PLUGIN_FEATURE_RANK", "droidadec:NONE");
+}
 } // namespace
 
 int main(int argc, char *argv[])
 {
     applyLanguage();
+    preferSoftwareAudio();
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
     // Must match the .desktop's X-Sailjail OrganizationName/ApplicationName: Sailjail only lets

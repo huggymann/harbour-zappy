@@ -43,6 +43,8 @@ Page {
                 app.playShow(get(0), "", undefined)
                 app.openPlayer()
             } else {
+                if (dev.openFirst === "download")
+                    downloads.start(get(0), "low")
                 pageStack.push(Qt.resolvedUrl("ShowPage.qml"), { show: get(0) })
             }
         }

@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "channelmodel.h"
+#include "database.h"
+#include "hls.h"
+#include "mediathekmodel.h"
+#include "showutil.h"
+#include "subtitles.h"
+
+class TestZappy : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    // --- HLS ---------------------------------------------------------------------------
+    void hlsArdStyleMaster()
+    {
+        // Das Erste (2026-12-23): relative variant URIs, three audio renditions, subtitles.
+        const QByteArray master =
+            "#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-INDEPENDENT-SEGMENTS\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=2147200,RESOLUTION=640x360,AUDIO=\"program_audio\",SUBTITLES=\"subs\"\n"
+            "master360p1200.m3u8\n"
+            "#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=1003200,RESOLUTION=640x360,URI=\"master360p1200_I-Frame.m3u8\"\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=8500800,RESOLUTION=1920x1080,AUDIO=\"program_audio\",SUBTITLES=\"subs\"\n"
+            "master1080p5000.m3u8\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=5491200,RESOLUTION=1280x720,AUDIO=\"program_audio\",SUBTITLES=\"subs\"\n"
+            "master720p3200.m3u8\n"
+            "#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE=\"de\",NAME=\"Deutsch\",DEFAULT=YES,GROUP-ID=\"program_audio\",URI=\"masteraudio1.m3u8\"\n"
+            "#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE=\"de\",NAME=\"Klare Sprache\",DEFAULT=NO,GROUP-ID=\"program_audio\",URI=\"masteraudio2.m3u8\"\n"
+            "#EXT-X-MEDIA:TYPE=SUBTITLES,NAME=\"Deutsch\",GROUP-ID=\"subs\",URI=\"mastersubs.m3u8\"\n";
+        const QUrl base(QStringLiteral("https://example.org/live/hls/de/master.m3u8"));
+
+        const auto vs = Hls::variants(master, base);
+        QCOMPARE(vs.size(), 3);
+        QCOMPARE(vs.at(1).height, 1080);
+        QCOMPARE(vs.at(1).url.toString(), QStringLiteral("https://example.org/live/hls/de/master1080p5000.m3u8"));
+
+        const QString capped = QString::fromUtf8(Hls::capped(master, base, 720));
+        QVERIFY(capped.startsWith(QLatin1String("#EXTM3U\n")));
+        QVERIFY(capped.contains(QLatin1String("https://example.org/live/hls/de/master720p3200.m3u8")));
+        QVERIFY(!capped.contains(QLatin1String("master360p1200.m3u8")));
+        QCOMPARE(capped.count(QStringLiteral("#EXT-X-STREAM-INF")), 1);
+        QVERIFY(!capped.contains(QLatin1String("1080p")));
+        QVERIFY(!capped.contains(QLatin1String("I-FRAME")));
+        QVERIFY(!capped.contains(QLatin1String("SUBTITLES")));
+        QVERIFY(capped.contains(QLatin1String("URI=\"https://example.org/live/hls/de/masteraudio1.m3u8\"")));
+        QVERIFY(!capped.contains(QLatin1String("Klare Sprache")));
+    }
+
+    void hlsZdfStyleTwoGroups()
+    {
+        // ZDF: path-absolute URIs and two redundant audio groups: one rendition each.
+        const QByteArray master =
+            "#EXTM3U\n"
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"TV Ton\",DEFAULT=YES,URI=\"/hls/a/4.m3u8\"\n"
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"AD\",URI=\"/hls/a/6.m3u8\"\n"
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"b\",NAME=\"TV Ton\",DEFAULT=YES,URI=\"/hls/b/4.m3u8\"\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=1172243,AUDIO=\"a\",RESOLUTION=640x360\n/hls/a/1.m3u8\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=1172243,AUDIO=\"b\",RESOLUTION=640x360\n/hls/b/1.m3u8\n";
+        const QString capped = QString::fromUtf8(Hls::capped(master, QUrl(QStringLiteral("https://zdf.example/x/master.m3u8")), 0));
+        QCOMPARE(capped.count(QStringLiteral("TYPE=AUDIO")), 1);
+        QCOMPARE(capped.count(QStringLiteral("#EXT-X-STREAM-INF")), 1);
+        QVERIFY(capped.contains(QLatin1String("URI=\"https://zdf.example/hls/a/4.m3u8\"")));
+        QVERIFY(!capped.contains(QLatin1String("/hls/a/6.m3u8")));
+        QVERIFY(capped.contains(QLatin1String("\nhttps://zdf.example/hls/a/1.m3u8")));
+    }
+
+    void hlsCapBelowSmallestKeepsSmallest()
+    {
+        const QByteArray master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1280x720\na.m3u8\n"
+                                  "#EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=1920x1080\nb.m3u8\n";
+        const QString capped = QString::fromUtf8(Hls::capped(master, QUrl(QStringLiteral("http://h/m.m3u8")), 360));
+        QVERIFY(capped.contains(QLatin1String("http://h/a.m3u8")));
+        QVERIFY(!capped.contains(QLatin1String("http://h/b.m3u8")));
+        QVERIFY(Hls::capped("#EXTM3U\n#EXTINF:6,\nseg.ts\n", QUrl(), 0).isEmpty());
+        QVERIFY(!Hls::isMaster("#EXTM3U\n#EXTINF:6,\nseg.ts\n"));
+    }
+
+    // --- Subtitles ---------------------------------------------------------------------
+    void subtitleTimes()
+    {
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("00:01:02.500")), qint64(62500));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("01:02.5")), qint64(62500));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("00:00:01:12"), 25.0), qint64(1480));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("62.5s")), qint64(62500));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("1500ms")), qint64(1500));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("20000000t"), 25.0, 10000000.0), qint64(2000));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("00:00:02,250")), qint64(2250));
+        QCOMPARE(Subtitles::parseTime(QStringLiteral("nonsense")), qint64(-1));
+    }
+
+    void subtitleEbuTtWithTapeOffset()
+    {
+        const QByteArray ttml =
+            "<?xml version=\"1.0\"?><tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:tts=\"x\"><body><div>"
+            "<p begin=\"10:00:01.000\" end=\"10:00:03.000\"><span>Hallo</span><br/><span>Welt</span></p>"
+            "<p begin=\"10:00:04.000\" end=\"10:00:05.000\">Zweite\n   Zeile</p>"
+            "</div></body></tt>";
+        const auto cues = Subtitles::parse(ttml);
+        QCOMPARE(cues.size(), 2);
+        QCOMPARE(cues.at(0).start, qint64(1000));
+        QCOMPARE(cues.at(0).end, qint64(3000));
+        QCOMPARE(cues.at(0).text, QStringLiteral("Hallo\nWelt"));
+        QCOMPARE(cues.at(1).text, QStringLiteral("Zweite Zeile"));
+    }
+
+    void subtitleWebVtt()
+    {
+        const QByteArray vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000 align:middle\n<c.yellow>Gelb</c> &amp; gut\n\n"
+                               "00:01:00.000 --> 00:01:01.500\nZwei\nZeilen\n";
+        const auto cues = Subtitles::parse(vtt);
+        QCOMPARE(cues.size(), 2);
+        QCOMPARE(cues.at(0).text, QStringLiteral("Gelb & gut"));
+        QCOMPARE(cues.at(1).start, qint64(60000));
+        QCOMPARE(cues.at(1).text, QStringLiteral("Zwei\nZeilen"));
+    }
+
+    void subtitleTrackText()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.path() + QStringLiteral("/s.vtt");
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nEins\n\n00:00:03.000 --> 00:00:04.000\nZwei\n");
+        f.close();
+        SubtitleTrack track;
+        track.setSource(QUrl::fromLocalFile(path).toString());
+        QVERIFY(track.available());
+        track.setPosition(1500);
+        QCOMPARE(track.text(), QStringLiteral("Eins"));
+        track.setPosition(2500);
+        QCOMPARE(track.text(), QString());
+        track.setPosition(3999);
+        QCOMPARE(track.text(), QStringLiteral("Zwei"));
+    }
+
+    // --- Shows and queries -------------------------------------------------------------
+    void showFromApi()
+    {
+        const QJsonObject o{{"id", "abc"}, {"topic", "Tatort"}, {"title", "Väterchen Frost"}, {"channel", "WDR"},
+                            {"timestamp", 1797966900}, {"duration", "5307"}, {"url_video", "https://x/720.mp4"},
+                            {"url_video_low", "https://x/360.mp4"}, {"url_video_hd", ""}};
+        const QVariantMap s = ShowUtil::fromApi(o);
+        QCOMPARE(s.value("duration").toLongLong(), qint64(5307));
+        QCOMPARE(ShowUtil::videoUrl(s, "high"), QStringLiteral("https://x/720.mp4"));
+        QCOMPARE(ShowUtil::videoUrl(s, "low"), QStringLiteral("https://x/360.mp4"));
+        QCOMPARE(ShowUtil::qualityForCap(s, 0), QStringLiteral("medium"));
+        QCOMPARE(ShowUtil::qualityForCap(s, 360), QStringLiteral("low"));
+        QVERIFY(ShowUtil::isDownloadable("https://x/a.mp4"));
+        QVERIFY(!ShowUtil::isDownloadable("https://x/a.m3u8"));
+        QCOMPARE(ShowUtil::fileBaseName(s, "low"), QStringLiteral("Tatort - Väterchen Frost (low)"));
+        QVariantMap bad = s;
+        bad["title"] = QStringLiteral("a/b:c?*\"<>| ...");
+        bad["topic"] = QString();
+        QCOMPARE(ShowUtil::fileBaseName(bad, "high"), QStringLiteral("a-b-c------ … (high)"));
+    }
+
+    void mediathekRequest()
+    {
+        const QJsonObject all = MediathekModel::requestBody(QString(), QStringList(), 0, 0, 0, 30);
+        QCOMPARE(all.value("queries").toArray().size(), MediathekModel::availableChannels().size());
+        QCOMPARE(all.value("future").toBool(), false);
+        QVERIFY(!all.contains("duration_max"));
+
+        const QJsonObject q = MediathekModel::requestBody(QStringLiteral(" tatort "), QStringList() << "ARD" << "ZDF", 30, 90, 60, 30);
+        const QJsonArray queries = q.value("queries").toArray();
+        QCOMPARE(queries.size(), 3);
+        QCOMPARE(queries.at(0).toObject().value("query").toString(), QStringLiteral("tatort"));
+        QCOMPARE(queries.at(0).toObject().value("fields").toArray().size(), 2);
+        QCOMPARE(q.value("duration_min").toInt(), 1800);
+        QCOMPARE(q.value("duration_max").toInt(), 5400);
+        QCOMPARE(q.value("offset").toInt(), 60);
+    }
+
+    void textColor()
+    {
+        QCOMPARE(ChannelModel::textColorFor("#001A4B"), QStringLiteral("#ffffff"));
+        QCOMPARE(ChannelModel::textColorFor("#FFE000"), QStringLiteral("#1a1a1a"));
+    }
+
+    // --- Database ----------------------------------------------------------------------
+    void database()
+    {
+        QTemporaryDir dir;
+        Database db(dir.path() + QStringLiteral("/t.sqlite"));
+        QVariantMap show{{"id", "s1"}, {"title", "Eins"}, {"channel", "ARD"}};
+
+        db.setBookmarked(show, true);
+        QCOMPARE(db.shows("bookmarks").size(), 1);
+        QCOMPARE(db.show("s1").value("title").toString(), QStringLiteral("Eins"));
+
+        db.savePosition(show, 60000, 120000);
+        QCOMPARE(db.state("s1").value("progress").toDouble(), 0.5);
+        QCOMPARE(db.shows("continue").size(), 1);
+        db.savePosition(show, 119000, 120000); // watched to the end
+        QCOMPARE(db.shows("continue").size(), 0);
+
+        db.clearPosition("s1");
+        db.setBookmarked(show, false);
+        QVERIFY(db.show("s1").isEmpty()); // nothing left to keep
+
+        db.addSearch("tatort");
+        db.addSearch("  Tagesschau ");
+        db.addSearch("tatort");
+        QCOMPARE(db.searches(), QStringList() << "tatort" << "Tagesschau");
+        QCOMPARE(db.searches("tages"), QStringList() << "Tagesschau");
+        QCOMPARE(db.searches("100%"), QStringList());
+        db.removeSearch("tatort");
+        QCOMPARE(db.searches().size(), 1);
+        db.clearSearches();
+        QVERIFY(db.searches().isEmpty());
+    }
+
+    void databaseDownloads()
+    {
+        QTemporaryDir dir;
+        Database db(dir.path() + QStringLiteral("/t.sqlite"));
+        QVariantMap show{{"id", "d1"}, {"title", "Zwei"}};
+        db.saveShow(show);
+        db.setDownload("d1", Database::Queued, "low", "/tmp/x.mp4");
+        QCOMPARE(db.downloadsWithStatus(Database::Queued), QStringList() << "d1");
+        db.setDownloadProgress("d1", 50, 200);
+        QCOMPARE(db.state("d1").value("dlProgress").toDouble(), 0.25);
+        db.setDownloadStatus("d1", Database::Done);
+        QCOMPARE(db.shows("downloads").size(), 1);
+        db.clearDownload("d1");
+        QVERIFY(db.shows("downloads").isEmpty());
+        QVERIFY(db.show("d1").isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestZappy)
+#include "tst_zappy.moc"

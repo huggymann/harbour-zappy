@@ -94,11 +94,13 @@ ApplicationWindow {
 
     function start(url) {
         playError = ""
+        if (blockedOnMobile) {
+            player.stop()
+            return
+        }
+        var cap = qualityCap < 0 ? 360 : qualityCap
         player.stop()
         player.source = ""
-        if (blockedOnMobile)
-            return
-        var cap = qualityCap < 0 ? 360 : qualityCap
         resolveId = hls.resolve(url, cap)
     }
 

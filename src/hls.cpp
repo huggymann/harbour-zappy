@@ -55,6 +55,7 @@ struct Entry {
     QString info;
     QString uri;
     int height = 0;
+    qint64 bandwidth = 0;
 };
 
 } // namespace
@@ -105,6 +106,7 @@ QByteArray capped(const QByteArray &playlist, const QUrl &base, int maxHeight)
             Entry e;
             int w = 0;
             parseResolution(attribute(line, QStringLiteral("RESOLUTION")), &w, &e.height);
+            e.bandwidth = attribute(line, QStringLiteral("BANDWIDTH")).toLongLong();
             // Subtitles are shown by Zappy itself (or not at all for live), never by GStreamer.
             e.info = removeAttribute(line, QStringLiteral("SUBTITLES"));
             for (int j = i + 1; j < lines.size(); ++j) {
@@ -130,41 +132,45 @@ QByteArray capped(const QByteArray &playlist, const QUrl &base, int maxHeight)
     if (entries.isEmpty())
         return QByteArray();
 
-    // One audio rendition per group: the DEFAULT one (else the first). QtMultimedia's playbin
-    // gets the legacy hlsdemux, which exposes every rendition as its own stream; the unlinked
-    // extra ones ("Klare Sprache", "Audiodeskription") stop playback with a stream error.
-    QStringList media;
-    QStringList groups;
-    for (int pass = 0; pass < 2; ++pass) {
-        for (const QString &line : audio) {
-            const QString group = attribute(line, QStringLiteral("GROUP-ID"));
-            const bool isDefault = attribute(line, QStringLiteral("DEFAULT")) == QLatin1String("YES");
-            if (groups.contains(group) || (pass == 0 && !isDefault))
-                continue;
-            groups << group;
-            media << absolutizeUriAttribute(line, base);
+    // Exactly one variant: the best one within the cap (else the smallest). Adaptive
+    // switching changes the resolution mid-stream, which makes droidvdec tear down and
+    // rebuild the hardware codec; doing that while frames are still on screen aborts the
+    // app inside Android's MediaCodec ("kWhatError:STOPPING following kWhatError:STOPPING").
+    auto better = [](const Entry &a, const Entry &b) {
+        return a.height != b.height ? a.height > b.height : a.bandwidth > b.bandwidth;
+    };
+    const Entry *chosen = nullptr;
+    for (const Entry &e : entries) {
+        const bool fits = maxHeight <= 0 || (e.height > 0 && e.height <= maxHeight);
+        if (fits && (!chosen || better(e, *chosen)))
+            chosen = &e;
+    }
+    if (!chosen) {
+        for (const Entry &e : entries) {
+            if (!chosen || (e.height > 0 && (chosen->height <= 0 || e.height < chosen->height))
+                || (e.height == chosen->height && e.bandwidth < chosen->bandwidth))
+                chosen = &e;
         }
     }
 
-    QList<Entry> kept;
-    if (maxHeight > 0) {
-        for (const Entry &e : entries) {
-            // Variants without a resolution (audio-only or unknown) only stay without a cap.
-            if (e.height > 0 && e.height <= maxHeight)
-                kept.append(e);
+    // One audio rendition, from the chosen variant's group: the DEFAULT one (else the first).
+    // QtMultimedia's playbin gets the legacy hlsdemux, which exposes every rendition as its
+    // own stream; unlinked extra ones ("Klare Sprache", "Audiodeskription") stop playback.
+    const QString group = attribute(chosen->info, QStringLiteral("AUDIO"));
+    QStringList media;
+    if (!group.isEmpty()) {
+        for (int pass = 0; pass < 2 && media.isEmpty(); ++pass) {
+            for (const QString &line : audio) {
+                if (attribute(line, QStringLiteral("GROUP-ID")) != group)
+                    continue;
+                if (pass == 0 && attribute(line, QStringLiteral("DEFAULT")) != QLatin1String("YES"))
+                    continue;
+                media << absolutizeUriAttribute(line, base);
+                break;
+            }
         }
-        if (kept.isEmpty()) {
-            int smallest = -1;
-            for (const Entry &e : entries)
-                if (e.height > 0 && (smallest < 0 || e.height < smallest))
-                    smallest = e.height;
-            for (const Entry &e : entries)
-                if (e.height == smallest || smallest < 0)
-                    kept.append(e);
-        }
-    } else {
-        kept = entries;
     }
+    const QList<Entry> kept { *chosen };
 
     QStringList out;
     if (header.isEmpty() || header.first() != QLatin1String("#EXTM3U"))
