@@ -42,6 +42,9 @@ nothing unless set.
 | `ZAPPY_PAGE=<Page>.qml` | opens that page from `qml/pages/` |
 | `ZAPPY_SEARCH=<text>` | searches the Mediathek for it |
 | `ZAPPY_OPEN_FIRST=play\|download\|show` | with `ZAPPY_SEARCH`: plays the first result, downloads it (low quality) or opens its page |
+| `ZAPPY_ZOOM=1` | the player starts zoomed (picture fills the screen) |
+| `ZAPPY_BUFFER_OFF=1` | no 30 s buffer and no live relay: GStreamer's defaults, as in 0.2.0 (ADR 0007) |
+| `ZAPPY_BUFFER_S`, `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB` | buffer length (30), seconds before playback starts (3), MB per stream (48) |
 
 ### Zapping
 
@@ -67,6 +70,19 @@ done
   after a restart.
 - Download "tagesschau in 100 Sekunden" (low quality) into `~/Videos/Zappy`, play it offline.
 - German and English UI.
+
+### Checked by hand (2026-12-24, ADR 0007)
+
+- Hardware decoding: `GST_DEBUG=droidvdec:5` shows `create codec of type video/avc: 1920x1080`,
+  output in `DroidMediaQueueBuffer` memory to `droideglsink`.
+- Data use: `/proc/net/dev` (`wlan0`) every 2 s while playing. A 5 Mbit/s Mediathek MP4 came in
+  at 5 MB/s before `SOUP_FORCE_HTTP1`, at ~0.5 MB/s after (first the 30 s buffer).
+- Sound and picture: the first video and audio segment names (they carry their time) in an
+  `adaptivedemux:5` log are the same with the relay; without it they were 2 s apart.
+  Dropped frames (`basesink:5`, "buffer late, dropping"): only in the first seconds.
+- Picture width from a lipstick screenshot (`org.nemomobile.lipstick.saveScreenshot` via
+  `devel-su -p`): 1920 px for 1080p, 720p and 360p; zoomed it fills the 2520 px.
+- 40 channel switches 3–8 s apart; memory 176 MB afterwards.
 
 Not checked yet: armv7hl and i486 packages on a device or the emulator (they build and pass
 the validator), downloads over mobile data, very long downloads with resume.

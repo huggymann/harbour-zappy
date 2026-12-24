@@ -20,7 +20,7 @@ Page {
                                      || app.player.status === MediaPlayer.NoMedia
                                      || (app.player.status === MediaPlayer.Buffering && !app.playing))
     property bool controlsVisible: true
-    property bool zoomed: false
+    property bool zoomed: dev.zoom === "1"
 
     allowedOrientations: settings.landscapePlayer ? Orientation.LandscapeMask : Orientation.All
     showNavigationIndicator: controlsVisible
@@ -98,9 +98,25 @@ Page {
 
         VideoOutput {
             id: video
-            anchors.fill: parent
+            // The 16:9 picture fitted into the screen, or filling it when zoomed (the rest cut
+            // off). Sized here: Sailfish's video renderer reports no source size and ignores
+            // fillMode.
+            readonly property real aspect: 16 / 9
+            readonly property bool wider: parent.width / Math.max(1, parent.height) > aspect
+            readonly property bool byHeight: page.zoomed ? !wider : wider
+            anchors.centerIn: parent
+            width: byHeight ? parent.height * aspect : parent.width
+            height: byHeight ? parent.height : parent.width / aspect
             source: app.player
-            fillMode: page.zoomed ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+            // Android's decoders hand over a picture whose height is no multiple of 16 padded
+            // (1080 → 1088, 360 → 368), and the renderer fits that padded size: the picture came
+            // out 0.7 % (1080p) to 2.2 % (360p) too narrow. Stretched back by the same factor.
+            transform: Scale {
+                origin.x: video.width / 2
+                origin.y: video.height / 2
+                xScale: app.videoHeight > 0 && app.videoHeight % 16 !== 0
+                        ? Math.ceil(app.videoHeight / 16) * 16 / app.videoHeight : 1
+            }
         }
 
         MouseArea {

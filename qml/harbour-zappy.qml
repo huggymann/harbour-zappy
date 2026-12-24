@@ -24,6 +24,8 @@ ApplicationWindow {
     readonly property int qualityCap: network.mobile ? settings.qualityMobile : settings.qualityWifi
     readonly property bool blockedOnMobile: network.mobile && settings.qualityMobile < 0 && !mobileAllowed
     property int resolveId: -1
+    // Height of the picture as sent (0 = unknown), see PlayerPage's VideoOutput.
+    property int videoHeight: 0
     property real pendingSeek: 0
     // Sleep timer: end time in ms since epoch, 0 = off.
     property real sleepEnd: 0
@@ -95,10 +97,12 @@ ApplicationWindow {
     function start(url) {
         playError = ""
         if (blockedOnMobile) {
+            hls.cancel()
             player.stop()
             return
         }
         var cap = qualityCap < 0 ? 360 : qualityCap
+        playerTuning.install()
         player.stop()
         player.source = ""
         resolveId = hls.resolve(url, cap)
@@ -212,6 +216,7 @@ ApplicationWindow {
         onResolved: {
             if (id !== app.resolveId)
                 return
+            app.videoHeight = videoHeight
             player.source = playUrl
             player.play()
         }
@@ -249,6 +254,9 @@ ApplicationWindow {
                 db.savePosition(app.current.show, duration, duration)
             }
         }
+        onPlaybackStateChanged: hls.setActive(playbackState !== MediaPlayer.PausedState)
+        // Data flows: the player has read the live playlists (HlsResolver::started).
+        onBufferProgressChanged: if (bufferProgress > 0) hls.started(app.resolveId)
         onSeekableChanged: {
             if (seekable && app.pendingSeek > 0) {
                 seek(app.pendingSeek)

@@ -39,6 +39,12 @@ Plan, stages and the feature map: `docs/PLAN.md`; decisions: `docs/decisions/`.
 - APIs (ADR 0003): `https://api.zapp.mediathekview.de/v1/channelInfoList` and
   `/v1/shows/{id}` for the programme; MediathekViewWeb `POST https://mediathekviewweb.de/api/query`
   with `Content-Type: text/plain`, `future: false`. Timestamps are UTC seconds.
+- Buffer and live start (ADR 0007): GObject hook on `GstBin::element-added` sets decodebin's
+  buffer (30 s); `HlsResolver` relays live media playlists so playback starts ~30 s behind the
+  edge, video and audio cut at the same `PROGRAM-DATE-TIME`. `SOUP_FORCE_HTTP1=1` (`main.cpp`),
+  else libsoup 3 pulls MP4s over HTTP/2 at full line speed.
+- Sailfish's video renderer ignores `fillMode`, reports no `sourceRect` and fits the decoder's
+  padded height (1080 → 1088): `PlayerPage.qml` sizes and stretches the `VideoOutput` itself.
 - Subtitles: EBU-TT files carry a 10-hour tape offset; `Subtitles::parse` removes it.
 - Sailjail: `OrganizationName=org.zappy`, `ApplicationName=harbour-zappy` (must match
   `main.cpp`); writable: `~/.config|.cache|.local/share/org.zappy/harbour-zappy`, `~/Videos`.

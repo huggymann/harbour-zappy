@@ -8,6 +8,7 @@
 #include "channelmodel.h"
 #include "database.h"
 #include "hls.h"
+#include "hlsresolver.h"
 #include "mediathekmodel.h"
 #include "showutil.h"
 #include "subtitles.h"
@@ -82,6 +83,76 @@ private slots:
     }
 
     // --- Subtitles ---------------------------------------------------------------------
+    void hlsLiveWindow()
+    {
+        QByteArray media = "#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:100\n"
+                           "#EXT-X-DISCONTINUITY-SEQUENCE:7\n";
+        for (int i = 0; i < 30; ++i) {
+            if (i == 5 || i == 12)
+                media += "#EXT-X-DISCONTINUITY\n";
+            media += "#EXT-X-PROGRAM-DATE-TIME:2026-12-24T06:00:" + QByteArray::number(10 + i) + ".000+01:00\n";
+            media += "#EXTINF:2,\nseg/" + QByteArray::number(100 + i) + ".ts\n";
+        }
+        QVERIFY(Hls::isLive(media));
+        QCOMPARE(Hls::targetDuration(media), 2);
+        const QUrl base(QStringLiteral("https://cdn.example/live/v.m3u8"));
+
+        // 24 s off the end (12 segments), then 20 s (10 segments): segments 108..117.
+        const QString w = QString::fromUtf8(Hls::window(media, base, 20, 24));
+        QVERIFY(w.startsWith(QLatin1String("#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-TARGETDURATION:2\n")));
+        QVERIFY(w.contains(QLatin1String("#EXT-X-MEDIA-SEQUENCE:108\n")));
+        QCOMPARE(w.count(QStringLiteral("#EXTINF")), 10);
+        QVERIFY(w.contains(QLatin1String("\nhttps://cdn.example/live/seg/108.ts\n")));
+        QVERIFY(w.endsWith(QLatin1String("https://cdn.example/live/seg/117.ts\n")));
+        // The discontinuity before 105 lies before the window, the one before 112 inside it.
+        QVERIFY(w.contains(QLatin1String("#EXT-X-DISCONTINUITY-SEQUENCE:8\n")));
+        QCOMPARE(w.count(QStringLiteral("#EXT-X-DISCONTINUITY\n")), 1);
+        QCOMPARE(w.count(QStringLiteral("PROGRAM-DATE-TIME")), 10);
+
+        // The first segment's own discontinuity goes into the sequence number.
+        const QString w2 = QString::fromUtf8(Hls::window(media, base, 1000, 34));
+        QVERIFY(w2.contains(QLatin1String("#EXT-X-MEDIA-SEQUENCE:100\n")));
+        const QString w3 = QString::fromUtf8(Hls::window(media, base, 26, 10));
+        QVERIFY(w3.contains(QLatin1String("#EXT-X-MEDIA-SEQUENCE:112\n")));
+        QVERIFY(w3.contains(QLatin1String("#EXT-X-DISCONTINUITY-SEQUENCE:9\n")));
+        QVERIFY(!w3.contains(QLatin1String("#EXT-X-DISCONTINUITY\n")));
+
+        // A drop larger than the playlist leaves the minimum.
+        const QString w4 = QString::fromUtf8(Hls::window(media, base, 4, 600));
+        QCOMPARE(w4.count(QStringLiteral("#EXTINF")), 4);
+        QVERIFY(w4.endsWith(QLatin1String("seg/103.ts\n")));
+
+        // Keys and maps in force before the window are carried over.
+        const QByteArray keyed = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MAP:URI=\"init.mp4\"\n"
+                                 "#EXT-X-KEY:METHOD=AES-128,URI=\"k1\"\n#EXTINF:6,\na.m4s\n#EXTINF:6,\nb.m4s\n"
+                                 "#EXTINF:6,\nc.m4s\n#EXTINF:6,\nd.m4s\n#EXTINF:6,\ne.m4s\n";
+        const QString k = QString::fromUtf8(Hls::window(keyed, base, 12, 0, 2));
+        QVERIFY(k.contains(QLatin1String("#EXT-X-KEY:METHOD=AES-128,URI=\"https://cdn.example/live/k1\"\n#EXT-X-MAP:URI=\"https://cdn.example/live/init.mp4\"\n#EXTINF:6,\nhttps://cdn.example/live/d.m4s")));
+        QVERIFY(k.contains(QLatin1String("#EXT-X-MEDIA-SEQUENCE:3\n")));
+
+        // Cut at a moment: segment 100 starts 06:00:10, so 06:00:34 is segment 112 (dates every 1 s
+        // in the test data but 2 s durations; the dates win).
+        QCOMPARE(Hls::liveEdge(media), QDateTime::fromString(QStringLiteral("2026-12-24T05:00:41Z"), Qt::ISODate));
+        const QDateTime at = QDateTime::fromString(QStringLiteral("2026-12-24T05:00:34Z"), Qt::ISODate);
+        const QString w5 = QString::fromUtf8(Hls::window(media, base, 1000, 0, 4, at));
+        QVERIFY(w5.endsWith(QLatin1String("seg/123.ts\n")));
+        // Undated: the drop in seconds applies.
+        const QByteArray undated = "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\na.ts\n#EXTINF:2,\nb.ts\n"
+                                   "#EXTINF:2,\nc.ts\n#EXTINF:2,\nd.ts\n#EXTINF:2,\ne.ts\n";
+        QVERIFY(!Hls::liveEdge(undated).isValid());
+        QVERIFY(Hls::window(undated, base, 100, 2, 4, at).endsWith("d.ts\n"));
+
+        QVERIFY(!Hls::isLive(media + "#EXT-X-ENDLIST\n"));
+        QVERIFY(Hls::window("#EXTM3U\n", base, 10, 0).isEmpty());
+    }
+
+    void heightInUrl()
+    {
+        QCOMPARE(HlsResolver::heightInUrl(QStringLiteral("https://ctv-videos.daserste.de/x/DEGSM465724_15812_sendeton_1920x1080-50p-5000kbit.mp4")), 1080);
+        QCOMPARE(HlsResolver::heightInUrl(QStringLiteral("https://h/a_640x360.mp4")), 360);
+        QCOMPARE(HlsResolver::heightInUrl(QStringLiteral("https://h/2026/04/19/a_3360k_p36v15.mp4")), 0);
+    }
+
     void subtitleTimes()
     {
         QCOMPARE(Subtitles::parseTime(QStringLiteral("00:01:02.500")), qint64(62500));

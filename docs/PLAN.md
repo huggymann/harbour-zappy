@@ -69,6 +69,7 @@ QtMultimedia MediaPlayer → GStreamer (hlsdemux2, droid hardware decoding)
 - ADR 0004: Channel tiles in channel colour with the name, no broadcaster logos.
 - ADR 0005: Downloads in-app, only while the app runs, into `~/Videos/Zappy`.
 - ADR 0006: One package for Harbour and Chum.
+- ADR 0007: 30 s buffer via a GObject hook, live relay ~30 s behind the edge, HTTP/1.1, picture width.
 
 ## 3. Repository layout
 

@@ -12,7 +12,11 @@ QMAKE_CXXFLAGS += -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Wextra
 QMAKE_LFLAGS += -Wl,-z,relro,-z,now
 
 include(src/core.pri)
-SOURCES += src/main.cpp
+# GObject only (Harbour allows it, GStreamer not): src/playertuning.cpp
+QMAKE_CXXFLAGS += $$system(pkg-config --cflags gobject-2.0)
+LIBS += $$system(pkg-config --libs gobject-2.0)
+HEADERS += src/playertuning.h
+SOURCES += src/main.cpp src/playertuning.cpp
 
 DISTFILES += \
     qml/harbour-zappy.qml \

@@ -3,6 +3,16 @@
 All notable changes to Zappy. The format follows [Keep a Changelog](https://keepachangelog.com),
 versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- **30 seconds buffer**: Zappy loads up to 30 s ahead, so short network gaps don't stop the
+  picture. Live TV starts about 30 s behind the broadcast for that.
+- **Sound and picture in step** on live channels with separate audio (ARD, ZDF, …): they could
+  start up to a segment (2–4 s) apart.
+- **Picture width**: 1080p and 360p were shown 0.7 % and 2.2 % too narrow.
+- **Less mobile data**: Mediathek videos load at their bitrate instead of the full line speed
+  (a 5 Mbit/s show pulled ~5 MB/s over Wi-Fi); live playlists are fetched compressed.
+
 ## [0.2.0] - 2026-12-23
 
 - **Download quality** of its own: Settings → Network → Download quality (like playback,

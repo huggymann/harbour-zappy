@@ -17,6 +17,7 @@
 #include "hlsresolver.h"
 #include "mediathekmodel.h"
 #include "network.h"
+#include "playertuning.h"
 #include "settings.h"
 #include "showlistmodel.h"
 #include "subtitles.h"
@@ -48,12 +49,22 @@ void preferSoftwareAudio()
         || QFile::exists(QStringLiteral("/usr/lib/gstreamer-1.0/libgstlibav.so")))
         qputenv("GST_PLUGIN_FEATURE_RANK", "droidadec:NONE");
 }
+// libsoup 3, which GStreamer's souphttpsrc uses, keeps receiving over HTTP/2 when the player
+// stops reading: a Mediathek MP4 then comes in at full line speed (5 MB/s on Wi-Fi for a
+// 5 Mbit/s file, seen on the Xperia 10 III) instead of at playback speed. Over HTTP/1.1, TCP's
+// flow control applies. docs/decisions/0007-buffering.md
+void preferHttp1()
+{
+    if (qEnvironmentVariableIsEmpty("SOUP_FORCE_HTTP1"))
+        qputenv("SOUP_FORCE_HTTP1", "1");
+}
 } // namespace
 
 int main(int argc, char *argv[])
 {
     applyLanguage();
     preferSoftwareAudio();
+    preferHttp1();
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
     // Must match the .desktop's X-Sailjail OrganizationName/ApplicationName: Sailjail only lets
@@ -74,6 +85,8 @@ int main(int argc, char *argv[])
     VisibleChannels channels(&allChannels);
     DownloadManager downloads(&db, &network, &settings);
     HlsResolver hls;
+    PlayerTuning playerTuning;
+    hls.setLiveDelay(qEnvironmentVariableIsSet("ZAPPY_BUFFER_OFF") ? 0 : playerTuning.bufferSeconds());
 
     QScopedPointer<QQuickView> view(SailfishApp::createView());
     QQmlContext *ctx = view->rootContext();
@@ -84,6 +97,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("channels"), &channels);
     ctx->setContextProperty(QStringLiteral("downloads"), &downloads);
     ctx->setContextProperty(QStringLiteral("hls"), &hls);
+    ctx->setContextProperty(QStringLiteral("playerTuning"), &playerTuning);
     ctx->setContextProperty(QStringLiteral("appVersion"), QStringLiteral(APP_VERSION));
     ctx->setContextProperty(QStringLiteral("mediathekChannels"), MediathekModel::availableChannels());
     // Development aids for testing on a phone over SSH (docs/testing.md).
@@ -92,6 +106,7 @@ int main(int argc, char *argv[])
     dev.insert(QStringLiteral("page"), QString::fromUtf8(qgetenv("ZAPPY_PAGE")));
     dev.insert(QStringLiteral("search"), QString::fromUtf8(qgetenv("ZAPPY_SEARCH")));
     dev.insert(QStringLiteral("openFirst"), QString::fromUtf8(qgetenv("ZAPPY_OPEN_FIRST")));
+    dev.insert(QStringLiteral("zoom"), QString::fromUtf8(qgetenv("ZAPPY_ZOOM")));
     ctx->setContextProperty(QStringLiteral("dev"), dev);
     view->setSource(SailfishApp::pathToMainQml());
     view->show();

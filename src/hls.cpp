@@ -181,4 +181,174 @@ QByteArray capped(const QByteArray &playlist, const QUrl &base, int maxHeight)
     return out.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
+bool isLive(const QByteArray &media)
+{
+    return !media.contains("#EXT-X-ENDLIST");
+}
+
+int targetDuration(const QByteArray &media)
+{
+    const QRegularExpression re(QStringLiteral("#EXT-X-TARGETDURATION:\\s*(\\d+)"));
+    const auto m = re.match(QString::fromUtf8(media));
+    return m.hasMatch() ? m.captured(1).toInt() : 0;
+}
+
+namespace {
+QDateTime programDate(const QString &line)
+{
+    QDateTime t = QDateTime::fromString(line.mid(line.indexOf(QLatin1Char(':')) + 1).trimmed(), Qt::ISODate);
+    return t.isValid() ? t.toUTC() : t;
+}
+} // namespace
+
+QDateTime liveEdge(const QByteArray &media)
+{
+    QDateTime start;
+    double duration = 0;
+    const QStringList lines = QString::fromUtf8(media).split(QRegularExpression(QStringLiteral("\r?\n")));
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.startsWith(QLatin1String("#EXT-X-PROGRAM-DATE-TIME:"))) {
+            start = programDate(line);
+            duration = 0;
+        } else if (line.startsWith(QLatin1String("#EXTINF:"))) {
+            duration += line.mid(8).section(QLatin1Char(','), 0, 0).toDouble();
+        }
+    }
+    return start.isValid() ? start.addMSecs(qRound64(duration * 1000)) : QDateTime();
+}
+
+QByteArray window(const QByteArray &media, const QUrl &base, double keepSeconds, double dropSeconds,
+                  int minSegments, const QDateTime &endBefore)
+{
+    struct Segment {
+        QStringList tags;
+        QString uri;
+        double duration = 0;
+        bool discontinuity = false;
+        QString key; // the EXT-X-KEY / EXT-X-MAP in force for this segment
+        QString map;
+        QDateTime start;
+    };
+    // Tags of the playlist as a whole; every other tag belongs to the segment after it.
+    static const QStringList headerTags {
+        QStringLiteral("#EXTM3U"), QStringLiteral("#EXT-X-VERSION"), QStringLiteral("#EXT-X-TARGETDURATION"),
+        QStringLiteral("#EXT-X-PLAYLIST-TYPE"), QStringLiteral("#EXT-X-INDEPENDENT-SEGMENTS"),
+        QStringLiteral("#EXT-X-START"), QStringLiteral("#EXT-X-ALLOW-CACHE"),
+        QStringLiteral("#EXT-X-SERVER-CONTROL"), QStringLiteral("#EXT-X-PART-INF"),
+    };
+    auto tagName = [](const QString &line) {
+        const int colon = line.indexOf(QLatin1Char(':'));
+        return colon < 0 ? line : line.left(colon);
+    };
+
+    QStringList header;
+    qint64 sequence = 0;
+    qint64 discontinuitySequence = 0;
+    QList<Segment> segments;
+    Segment pending;
+    QString key;
+    QString map;
+    QDateTime next; // start of the next segment, from the last date and the durations since
+    const QStringList lines = QString::fromUtf8(media).split(QRegularExpression(QStringLiteral("\r?\n")));
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.isEmpty())
+            continue;
+        if (!line.startsWith(QLatin1Char('#'))) {
+            pending.uri = absolute(base, line);
+            pending.key = key;
+            pending.map = map;
+            if (!pending.start.isValid() && next.isValid())
+                pending.start = next;
+            if (pending.start.isValid())
+                next = pending.start.addMSecs(qRound64(pending.duration * 1000));
+            segments.append(pending);
+            pending = Segment();
+            continue;
+        }
+        const QString name = tagName(line);
+        if (name == QLatin1String("#EXT-X-MEDIA-SEQUENCE")) {
+            sequence = line.mid(name.size() + 1).toLongLong();
+        } else if (name == QLatin1String("#EXT-X-DISCONTINUITY-SEQUENCE")) {
+            discontinuitySequence = line.mid(name.size() + 1).toLongLong();
+        } else if (name == QLatin1String("#EXT-X-ENDLIST")) {
+            continue; // only live playlists are cut
+        } else if (headerTags.contains(name)) {
+            if (segments.isEmpty() && pending.tags.isEmpty())
+                header << line;
+        } else if (name == QLatin1String("#EXT-X-KEY")) {
+            key = absolutizeUriAttribute(line, base);
+        } else if (name == QLatin1String("#EXT-X-MAP")) {
+            map = absolutizeUriAttribute(line, base);
+        } else {
+            if (name == QLatin1String("#EXTINF"))
+                pending.duration = line.mid(name.size() + 1).section(QLatin1Char(','), 0, 0).toDouble();
+            else if (name == QLatin1String("#EXT-X-DISCONTINUITY"))
+                pending.discontinuity = true;
+            else if (name == QLatin1String("#EXT-X-PROGRAM-DATE-TIME"))
+                pending.start = programDate(line);
+            pending.tags << line;
+        }
+    }
+    if (segments.isEmpty())
+        return QByteArray();
+
+    // Newest segments to leave out, then how many of the rest to keep.
+    int end = segments.size();
+    if (endBefore.isValid() && segments.last().start.isValid()) {
+        while (end > minSegments && segments.at(end - 1).start.isValid() && segments.at(end - 1).start >= endBefore)
+            --end;
+    } else {
+        double dropped = 0;
+        while (end > minSegments && dropped + segments.at(end - 1).duration <= dropSeconds) {
+            dropped += segments.at(end - 1).duration;
+            --end;
+        }
+    }
+    int first = end;
+    double kept = 0;
+    while (first > 0 && (kept < keepSeconds || end - first < minSegments)) {
+        --first;
+        kept += segments.at(first).duration;
+    }
+
+    qint64 discontinuities = discontinuitySequence;
+    for (int i = 0; i <= first; ++i) {
+        if (segments.at(i).discontinuity)
+            ++discontinuities;
+    }
+
+    QStringList out;
+    if (header.isEmpty() || header.first() != QLatin1String("#EXTM3U"))
+        out << QStringLiteral("#EXTM3U");
+    out << header;
+    out << QStringLiteral("#EXT-X-MEDIA-SEQUENCE:%1").arg(sequence + first);
+    if (discontinuities > 0)
+        out << QStringLiteral("#EXT-X-DISCONTINUITY-SEQUENCE:%1").arg(discontinuities);
+    QString currentKey;
+    QString currentMap;
+    for (int i = first; i < end; ++i) {
+        const Segment &seg = segments.at(i);
+        if (seg.key != currentKey) {
+            if (!seg.key.isEmpty())
+                out << seg.key;
+            currentKey = seg.key;
+        }
+        if (seg.map != currentMap) {
+            if (!seg.map.isEmpty())
+                out << seg.map;
+            currentMap = seg.map;
+        }
+        for (const QString &tag : seg.tags) {
+            // The first segment's discontinuity is counted in the sequence above.
+            if (i == first && tag == QLatin1String("#EXT-X-DISCONTINUITY"))
+                continue;
+            out << tag;
+        }
+        out << seg.uri;
+    }
+    return out.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
 } // namespace Hls
