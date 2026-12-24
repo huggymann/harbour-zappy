@@ -89,6 +89,13 @@ done
 - Crash rate: 24 starts of Das Erste, each checked after 12 s: 7 crashes with https segments,
   0 over http. Cores: `core_pattern` set to a cache path via `devel-su`, restored afterwards.
 - By eye on Das Erste: sound and picture in step (relay measured 2.0 s audio delay), no stutter.
+- A reported offset after long runs, checked: 40 switches, then ONE for an hour with
+  `GST_DEBUG=basesink:6,audiobasesink:5` written to a fifo (`GST_DEBUG_FILE`) and filtered by
+  `grep -E "clock returned|buffer late|resync|discont|align"` (busybox grep, no
+  `--line-buffered`). Video jitter stayed at −18 ms, no drops, no audio realignment, while the
+  offset came and went: it was in the programme. The journal logs the delay the player has
+  ("Audio delay on the player"). The broadcasters' content itself doesn't drift: 10 min of ONE
+  audio (AAC samples vs ID3) and video (PCR vs playlist) matched to the millisecond.
 
 Not checked yet: armv7hl and i486 packages on a device or the emulator (they build and pass
 the validator), downloads over mobile data, very long downloads with resume.
