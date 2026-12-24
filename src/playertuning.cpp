@@ -46,8 +46,12 @@ gint64 audioDelay = 0;      // ns
 void applyAudioDelay()
 {
     // "Positive values make the audio ahead of the video": a delay is negative.
-    if (playbin && hasProperty(playbin, "av-offset"))
+    if (playbin && hasProperty(playbin, "av-offset")) {
         g_object_set(playbin, "av-offset", -audioDelay, NULL);
+        gint64 set = 0;
+        g_object_get(playbin, "av-offset", &set, NULL);
+        qInfo("Audio delay on the player: %lld ms", static_cast<long long>(-set / 1000000));
+    }
 }
 
 void trackPlaybin(GObject *object)
