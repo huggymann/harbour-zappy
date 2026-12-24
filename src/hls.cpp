@@ -181,6 +181,62 @@ QByteArray capped(const QByteArray &playlist, const QUrl &base, int maxHeight)
     return out.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
+QString liveStartUri(const QByteArray &media)
+{
+    QStringList uris;
+    for (const QByteArray &raw : media.split('\n')) {
+        const QByteArray line = raw.trimmed();
+        if (!line.isEmpty() && !line.startsWith('#'))
+            uris << QString::fromUtf8(line);
+    }
+    return uris.size() >= 3 ? uris.at(uris.size() - 3) : (uris.isEmpty() ? QString() : uris.first());
+}
+
+qint64 segmentClock(const QByteArray &head)
+{
+    const auto *d = reinterpret_cast<const unsigned char *>(head.constData());
+    const int size = head.size();
+    if (size >= 188 && d[0] == 0x47) {
+        for (int i = 0; i + 188 <= size; i += 188) {
+            const unsigned char *p = d + i;
+            if (p[0] != 0x47)
+                return -1;
+            const int afc = (p[3] >> 4) & 3;
+            // Adaptation field with the PCR flag.
+            if ((afc == 2 || afc == 3) && p[4] >= 7 && (p[5] & 0x10)) {
+                return (qint64(p[6]) << 25) | (qint64(p[7]) << 17) | (qint64(p[8]) << 9)
+                        | (qint64(p[9]) << 1) | (p[10] >> 7);
+            }
+        }
+        return -1;
+    }
+    static const QByteArray owner("com.apple.streaming.transportStreamTimestamp");
+    const int at = head.indexOf(owner);
+    if (at < 0 || at + owner.size() + 9 > size)
+        return -1;
+    const unsigned char *t = d + at + owner.size() + 1; // after the owner's terminating 0
+    qint64 v = 0;
+    for (int i = 0; i < 8; ++i)
+        v = (v << 8) | t[i];
+    return v & ((qint64(1) << 33) - 1);
+}
+
+int audioDelayMs(const QByteArray &videoHead, const QByteArray &audioHead)
+{
+    const qint64 v = segmentClock(videoHead);
+    const qint64 a = segmentClock(audioHead);
+    if (v < 0 || a < 0)
+        return 0;
+    const qint64 wrap = qint64(1) << 33;
+    qint64 diff = (a - v) % wrap;
+    if (diff > wrap / 2)
+        diff -= wrap;
+    else if (diff < -wrap / 2)
+        diff += wrap;
+    const qint64 ms = diff / 90;
+    return qAbs(ms) > 10000 ? 0 : int(ms);
+}
+
 bool isLive(const QByteArray &media)
 {
     return !media.contains("#EXT-X-ENDLIST");

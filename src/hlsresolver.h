@@ -39,7 +39,8 @@ public:
 signals:
     // videoHeight: of the picture as sent, 0 if unknown (docs/decisions/0007-buffering.md: the
     // player needs it to undo the decoders' padding).
-    void resolved(int id, const QString &playUrl, int videoHeight);
+    // audioDelayMs: how far to delay the sound to match the picture (Hls::audioDelayMs).
+    void resolved(int id, const QString &playUrl, int videoHeight, int audioDelayMs);
 
 private:
     struct Track {
@@ -48,6 +49,10 @@ private:
         QPointer<QNetworkReply> reply;
         QByteArray body; // first fetch, until all tracks are there
         QUrl base;
+        bool audio = false;
+        QString startUri; // where hlsdemux starts in the first window
+        QByteArray head;  // its first bytes, for the audio delay
+        double drop = 0;  // the first window's cut, kept until the player has read it
     };
 
     void finish(QNetworkReply *reply, int id, const QUrl &url, int maxHeight);
@@ -56,6 +61,12 @@ private:
     void tracksDone(int id, bool first);
     bool writeTrack(Track &track, const QByteArray &body, const QUrl &base,
                     const QDateTime &endBefore = QDateTime());
+    // Writes the window of a media playlist; returns its target duration, 0 on failure.
+    // Runs on a worker thread for refreshes.
+    static int writeWindow(const QString &file, const QByteArray &body, const QUrl &base, double drop,
+                           const QDateTime &endBefore, QString *startUri = nullptr);
+    void measureDelay(int id, const QString &play);
+    void finishResolve(int id, const QString &play, int audioDelayMs);
     void stopRelay();
     QString cacheFile(int id, const QString &suffix = QString()) const;
     void removeFiles(int id);
@@ -74,6 +85,7 @@ private:
     bool m_started = false;
     bool m_active = true;
     QTimer m_refresh;
+    QDateTime m_cut;
 };
 
 #endif

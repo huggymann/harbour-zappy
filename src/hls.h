@@ -40,6 +40,17 @@ QByteArray window(const QByteArray &media, const QUrl &base, double keepSeconds,
                   int minSegments = 4, const QDateTime &endBefore = QDateTime());
 // When the last segment of a dated playlist ends; invalid if undated.
 QDateTime liveEdge(const QByteArray &media);
+// The URI of the segment the legacy hlsdemux starts a live playlist at (three from the end).
+QString liveStartUri(const QByteArray &media);
+
+// Timestamps (90 kHz) at the start of a segment, -1 if not found. MPEG-TS: the first PCR;
+// packed audio (.aac with ID3): the transportStreamTimestamp. GStreamer's legacy hlsdemux
+// stamps a TS segment from its PCR and packed audio from its ID3 time, so separate audio
+// renditions play ahead of the picture by the difference (ARD: ~2 s). ADR 0007.
+qint64 segmentClock(const QByteArray &head);
+// How far to delay the audio rendition (ms) for video and audio segment heads of the same
+// moment; 0 if unknown or implausible (over 10 s).
+int audioDelayMs(const QByteArray &videoHead, const QByteArray &audioHead);
 
 } // namespace Hls
 

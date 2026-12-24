@@ -40,6 +40,27 @@ bool hasProperty(gpointer object, const char *name)
     return g_object_class_find_property(G_OBJECT_GET_CLASS(object), name) != nullptr;
 }
 
+GObject *playbin = nullptr; // weak
+gint64 audioDelay = 0;      // ns
+
+void applyAudioDelay()
+{
+    // "Positive values make the audio ahead of the video": a delay is negative.
+    if (playbin && hasProperty(playbin, "av-offset"))
+        g_object_set(playbin, "av-offset", -audioDelay, NULL);
+}
+
+void trackPlaybin(GObject *object)
+{
+    if (object == playbin)
+        return;
+    if (playbin)
+        g_object_remove_weak_pointer(playbin, reinterpret_cast<gpointer *>(&playbin));
+    playbin = object;
+    g_object_add_weak_pointer(playbin, reinterpret_cast<gpointer *>(&playbin));
+    applyAudioDelay();
+}
+
 gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params, gpointer)
 {
     if (count < 2 || !G_VALUE_HOLDS_OBJECT(&params[1]))
@@ -53,6 +74,15 @@ gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params
     const gint bytes = c.megabytes * 1024 * 1024;
     // Percent of the full buffer at which playback (re)starts.
     const gint high = qBound(1, c.startSeconds * 100 / c.seconds, 99);
+
+    // Qt's playbin adds a uridecodebin for every source.
+    if (std::strcmp(type, "GstURIDecodeBin") == 0 && G_VALUE_HOLDS_OBJECT(&params[0])) {
+        GObject *bin = G_OBJECT(g_value_get_object(&params[0]));
+        if (bin && std::strcmp(G_OBJECT_TYPE_NAME(bin), "GstPlayBin") == 0)
+            trackPlaybin(bin);
+    }
+    if (qEnvironmentVariableIsSet("ZAPPY_BUFFER_OFF"))
+        return TRUE;
 
     if (std::strcmp(type, "GstURIDecodeBin") == 0 && hasProperty(element, "buffer-duration")) {
         // Qt doesn't set playbin's BUFFERING flag: without use-buffering decodebin keeps
@@ -82,12 +112,16 @@ int PlayerTuning::bufferSeconds() const
     return config().seconds;
 }
 
+void PlayerTuning::setAudioDelay(int ms)
+{
+    audioDelay = gint64(ms) * 1000000;
+    applyAudioDelay();
+}
+
 bool PlayerTuning::install()
 {
     if (installed)
         return true;
-    if (qEnvironmentVariableIsSet("ZAPPY_BUFFER_OFF"))
-        return false;
     const GType bin = g_type_from_name("GstBin");
     if (!bin)
         return false;

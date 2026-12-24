@@ -42,7 +42,10 @@ Plan, stages and the feature map: `docs/PLAN.md`; decisions: `docs/decisions/`.
 - Buffer and live start (ADR 0007): GObject hook on `GstBin::element-added` sets decodebin's
   buffer (30 s); `HlsResolver` relays live media playlists so playback starts ~30 s behind the
   edge, video and audio cut at the same `PROGRAM-DATE-TIME`. `SOUP_FORCE_HTTP1=1` (`main.cpp`),
-  else libsoup 3 pulls MP4s over HTTP/2 at full line speed.
+  else libsoup 3 pulls MP4s over HTTP/2 at full line speed. The relay runs live over **http**:
+  https segments crashed in GStreamer's TLS (gioopenssl `SSL_read`, ~1 start in 3).
+- A/V: hlsdemux stamps video from the segment's first PCR, audio from its ID3 time; ARD's
+  PTS − PCR is 2 s. The relay measures it and sets playbin `av-offset` (`PlayerTuning`).
 - Sailfish's video renderer ignores `fillMode`, reports no `sourceRect` and fits the decoder's
   padded height (1080 → 1088): `PlayerPage.qml` sizes and stretches the `VideoOutput` itself.
 - Subtitles: EBU-TT files carry a 10-hour tape offset; `Subtitles::parse` removes it.

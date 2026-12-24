@@ -5,6 +5,8 @@
 #include "http.h"
 
 #include <QDebug>
+#include <QFutureWatcher>
+#include <QtConcurrent>
 #include <QDir>
 #include <QFile>
 #include <QNetworkAccessManager>
@@ -17,6 +19,18 @@ namespace {
 // What the relay keeps of the live window: enough to pause for a while and continue where
 // playback was (the broadcasters keep 30 minutes to 3 hours).
 const double KeepSeconds = 15 * 60;
+
+// The relay runs over plain http: every broadcaster's CDN serves the live playlists and
+// segments there too. With https segments the app crashed in about 1 of 3 live starts
+// (SIGSEGV in glib-networking's OpenSSL read inside GStreamer's libsoup thread): starting
+// 30 s behind the edge, GStreamer pulls the first segments at full speed, and that trips a
+// race in its TLS stack. 24 starts over http: no crash (ADR 0007).
+QUrl plain(QUrl url)
+{
+    if (url.scheme() == QLatin1String("https"))
+        url.setScheme(QStringLiteral("http"));
+    return url;
+}
 } // namespace
 
 HlsResolver::HlsResolver(QObject *parent)
@@ -54,7 +68,7 @@ int HlsResolver::resolve(const QString &url, int maxHeight)
     const QUrl u(url);
     if (u.isLocalFile() || !u.path().endsWith(QLatin1String(".m3u8"))) {
         QMetaObject::invokeMethod(this, "resolved", Qt::QueuedConnection, Q_ARG(int, id), Q_ARG(QString, url),
-                                  Q_ARG(int, heightInUrl(url)));
+                                  Q_ARG(int, heightInUrl(url)), Q_ARG(int, 0));
         return id;
     }
     QNetworkReply *reply = Http::manager()->get(Http::request(u));
@@ -97,7 +111,7 @@ void HlsResolver::finish(QNetworkReply *reply, int id, const QUrl &url, int maxH
     } else {
         qWarning() << "HLS master not loaded, playing the original address:" << reply->errorString();
     }
-    emit resolved(id, url.toString(), heightInUrl(url.toString()));
+    emit resolved(id, url.toString(), heightInUrl(url.toString()), 0);
 }
 
 int HlsResolver::heightInUrl(const QString &url)
@@ -128,6 +142,7 @@ void HlsResolver::startRelay(int id, QByteArray master)
         }
         if (!uri.isEmpty() && m_tracks.size() < 2) {
             Track t;
+            t.audio = line.startsWith(QLatin1String("#EXT-X-MEDIA:"));
             t.remote = QUrl(uri);
             t.file = cacheFile(id, QStringLiteral("-%1").arg(m_tracks.size()));
             m_tracks.append(t);
@@ -151,7 +166,7 @@ void HlsResolver::fetch(int id, int index, bool first)
     if (!first)
         ++m_pending;
     // Qt asks for gzip itself: the broadcasters' playlists shrink from up to 470 KB to 30 KB.
-    QNetworkReply *reply = Http::manager()->get(Http::request(track.remote));
+    QNetworkReply *reply = Http::manager()->get(Http::request(plain(track.remote)));
     Http::setTimeout(reply, 8000);
     track.reply = reply;
     connect(reply, &QNetworkReply::finished, this, [=]() {
@@ -160,7 +175,7 @@ void HlsResolver::fetch(int id, int index, bool first)
             return;
         Track &t = m_tracks[index];
         t.reply = nullptr;
-        const QUrl base = reply->url().isValid() ? reply->url() : t.remote;
+        const QUrl base = plain(reply->url().isValid() ? reply->url() : t.remote);
         bool ok = reply->error() == QNetworkReply::NoError;
         if (ok) {
             const QByteArray body = reply->readAll();
@@ -171,7 +186,29 @@ void HlsResolver::fetch(int id, int index, bool first)
                 t.body = body;
                 t.base = base;
             } else {
-                ok = writeTrack(t, body, base);
+                // Cutting a 3600-segment playlist takes ~30 ms on the phone: not on the GUI
+                // thread, which also puts the video on screen (a stutter every refresh).
+                auto *watcher = new QFutureWatcher<int>(this);
+                connect(watcher, &QFutureWatcher<int>::finished, this, [=]() {
+                    const int target = watcher->result();
+                    watcher->deleteLater();
+                    if (id != m_relayId)
+                        return;
+                    if (target > 0)
+                        m_refresh.setInterval(target * 1000);
+                    else
+                        ++m_failed;
+                    if (--m_pending == 0)
+                        tracksDone(id, false);
+                });
+                // Until the player has read the first window, refreshes keep its cut.
+                const QString file = t.file;
+                const double drop = m_started ? 0.0 : t.drop;
+                const QDateTime cut = m_started ? QDateTime() : m_cut;
+                watcher->setFuture(QtConcurrent::run([file, body, base, drop, cut]() {
+                    return HlsResolver::writeWindow(file, body, base, drop, cut);
+                }));
+                return;
             }
         }
         if (!ok)
@@ -181,20 +218,32 @@ void HlsResolver::fetch(int id, int index, bool first)
     });
 }
 
+int HlsResolver::writeWindow(const QString &file, const QByteArray &body, const QUrl &base, double drop,
+                             const QDateTime &endBefore, QString *startUri)
+{
+    const int target = qMax(1, Hls::targetDuration(body));
+    const QByteArray out = Hls::window(body, base, KeepSeconds, drop, 4, endBefore);
+    if (out.isEmpty())
+        return 0;
+    QSaveFile f(file);
+    if (!f.open(QIODevice::WriteOnly) || f.write(out) != out.size() || !f.commit())
+        return 0;
+    if (startUri)
+        *startUri = Hls::liveStartUri(out);
+    return target;
+}
+
 bool HlsResolver::writeTrack(Track &track, const QByteArray &body, const QUrl &base,
                              const QDateTime &endBefore)
 {
+    // The first window: hlsdemux starts three segments before its end.
     const int target = qMax(1, Hls::targetDuration(body));
-    // The legacy hlsdemux starts three segments before the end of what it sees.
-    const double drop = m_started ? 0 : qMax(0, m_liveDelay - 3 * target);
-    const QByteArray out = Hls::window(body, base, KeepSeconds, drop, 4, m_started ? QDateTime() : endBefore);
-    if (out.isEmpty())
-        return false;
-    QSaveFile f(track.file);
-    if (!f.open(QIODevice::WriteOnly) || f.write(out) != out.size() || !f.commit())
-        return false;
-    m_refresh.setInterval(target * 1000);
-    return true;
+    const double drop = qMax(0, m_liveDelay - 3 * target);
+    track.drop = drop;
+    const int written = writeWindow(track.file, body, base, drop, endBefore, &track.startUri);
+    if (written > 0)
+        m_refresh.setInterval(written * 1000);
+    return written > 0;
 }
 
 void HlsResolver::tracksDone(int id, bool first)
@@ -223,6 +272,7 @@ void HlsResolver::tracksDone(int id, bool first)
         }
         const QDateTime endBefore = edge.isValid()
                 ? edge.addSecs(-qMax(0, m_liveDelay - 3 * target)) : QDateTime();
+        m_cut = endBefore;
         for (Track &t : m_tracks) {
             relay = relay && writeTrack(t, t.body, t.base, endBefore);
             t.body.clear();
@@ -245,7 +295,45 @@ void HlsResolver::tracksDone(int id, bool first)
     QFile::remove(cacheFile(id - 1));
     if (relay && m_active)
         m_refresh.start();
-    emit resolved(id, QUrl::fromLocalFile(f.fileName()).toString(), m_height);
+    const QString play = QUrl::fromLocalFile(f.fileName()).toString();
+    if (relay && m_tracks.size() == 2)
+        measureDelay(id, play);
+    else
+        finishResolve(id, play, 0);
+}
+
+void HlsResolver::measureDelay(int id, const QString &play)
+{
+    // The first bytes of the two start segments: a TS packet with a PCR comes within the first
+    // few KB, the ID3 tag of packed audio at the very start.
+    m_pending = m_tracks.size();
+    for (int i = 0; i < m_tracks.size(); ++i) {
+        QNetworkRequest req = Http::request(plain(QUrl(m_tracks.at(i).startUri)));
+        req.setRawHeader("Range", m_tracks.at(i).audio ? "bytes=0-4095" : "bytes=0-65535");
+        QNetworkReply *reply = Http::manager()->get(req);
+        Http::setTimeout(reply, 3000);
+        m_tracks[i].reply = reply;
+        connect(reply, &QNetworkReply::finished, this, [=]() {
+            reply->deleteLater();
+            if (id != m_relayId || i >= m_tracks.size())
+                return;
+            m_tracks[i].reply = nullptr;
+            m_tracks[i].head = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
+            if (--m_pending > 0)
+                return;
+            QByteArray video, audio;
+            for (const Track &t : m_tracks)
+                (t.audio ? audio : video) = t.head;
+            finishResolve(id, play, Hls::audioDelayMs(video, audio));
+        });
+    }
+}
+
+void HlsResolver::finishResolve(int id, const QString &play, int audioDelayMs)
+{
+    if (audioDelayMs)
+        qInfo() << "Separate audio: delayed by" << audioDelayMs << "ms";
+    emit resolved(id, play, m_height, audioDelayMs);
 }
 
 void HlsResolver::started(int id)

@@ -6,7 +6,7 @@ DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 
 # id-based translations (qsTrId) like Jolla's apps; the base .ts holds the English (//% comments).
 CONFIG += sailfishapp sailfishapp_i18n sailfishapp_i18n_idbased sailfishapp_i18n_unfinished c++14
-QT += network sql xml
+QT += network sql xml concurrent
 
 QMAKE_CXXFLAGS += -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Wextra
 QMAKE_LFLAGS += -Wl,-z,relro,-z,now

@@ -1,4 +1,4 @@
-# 0007 — Buffering, live start offset, HTTP/1.1, picture width
+# 0007 — Buffering, live start offset, HTTP/1.1, A/V offset, picture width
 
 Date: 2026-12-24 · Status: accepted
 
@@ -26,6 +26,16 @@ picture quality:
   playlists; hlsdemux starts each three segments before *its* end, and the two can differ by
   one segment depending on when they were fetched (measured: first video segment 08:12:30,
   first audio segment 08:12:32). hlsdemux doesn't line them up; the sink then drops late frames.
+- **Sound ahead of the picture by up to 2 s, also in 0.2.0.** The legacy hlsdemux/tsdemux
+  stamps a video segment from its first PCR, so a frame's time is segment start + (PTS − PCR);
+  packed AAC audio is stamped from its ID3 timestamp, which matches the video PTS. The
+  encoders put PTS − PCR at 2.0 s (ARD channels), 1.64 s (KiKA), 0.94 s (ARD alpha), 0.11 s
+  (ZDF, 3sat, phoenix); arte and SR mux audio into the video and aren't affected.
+- **TLS crash under load.** Starting 30 s behind the edge, GStreamer pulls the first segments
+  at full speed over https; in about 1 of 3 starts this crashed the app (SIGSEGV in
+  glib-networking's `SSL_read` in the libsoup 3 thread of `souphttpsrc`). The same with the
+  relay's own requests over http, so it isn't Qt's OpenSSL 1.1 next to OpenSSL 3. Every
+  broadcaster's CDN serves the same playlists and segments over http.
 - **Picture 0.7–2.2 % too narrow.** The decoders pad heights to a multiple of 16 (1080 → 1088,
   360 → 368) and Sailfish's video renderer (`gstvideotexturebackend`) fits that padded size;
   it reports no `sourceRect` and ignores `fillMode`. Measured: 1906 px instead of 1920 at
@@ -47,6 +57,13 @@ picture quality:
   video and audio on the same segment; once data flows (`started()`), every refresh (each target
   duration) writes the current window. The copies keep the newest 15 min, so a pause continues
   where it stopped. Paused: no refresh. Playlists with `#EXT-X-ENDLIST` play as before.
+  Refreshes are cut on a worker thread (QtConcurrent; ~30 ms for a 3600-segment playlist on
+  the phone made the picture stutter on the GUI thread).
+- **Live over http**: the relay fetches its playlists over http and writes segment addresses
+  as http. 24 starts: no crash (https: 7 of 24). Mediathek videos and downloads stay https.
+- **Audio delay**: before playback the relay reads the first 64 KB of the start video segment
+  (first PCR) and 4 KB of the audio segment (ID3 timestamp); the difference is set as
+  playbin's `av-offset` (`Hls::audioDelayMs`, ignored beyond 10 s).
 - **Picture size** set in `PlayerPage.qml`: the `VideoOutput` item is sized to 16:9 (fit, or
   fill when zoomed by a double tap) and stretched horizontally by padded ÷ real height; the
   real height comes from the HLS variant or a `WxH` in an MP4's address.
@@ -59,5 +76,8 @@ picture quality:
 - Mobile data: a Mediathek show costs its bitrate, not the line speed; live playlists cost
   30 KB instead of 470 KB per refresh.
 - Local downloads and MP4 addresses without a size get no width correction (1080p: 0.7 %).
-- Development switches: `ZAPPY_BUFFER_OFF`, `ZAPPY_BUFFER_S`, `ZAPPY_BUFFER_START_S`,
-  `ZAPPY_BUFFER_MB` (docs/testing.md).
+- Live TV is unencrypted: the network sees the channel (with https it saw the broadcaster's
+  host name). Public broadcasts, nothing to log in to.
+- Two small range requests more per live start (~70 KB).
+- Development switches: `ZAPPY_BUFFER_OFF`, `ZAPPY_RELAY_OFF`, `ZAPPY_HTTP2`, `ZAPPY_BUFFER_S`,
+  `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB` (docs/testing.md).

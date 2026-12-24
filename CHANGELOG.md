@@ -7,8 +7,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 - **30 seconds buffer**: Zappy loads up to 30 s ahead, so short network gaps don't stop the
   picture. Live TV starts about 30 s behind the broadcast for that.
-- **Sound and picture in step** on live channels with separate audio (ARD, ZDF, …): they could
-  start up to a segment (2–4 s) apart.
+- **Sound and picture in step** on live channels with separate audio: ARD channels played the
+  sound 2 s early (KiKA 1.6 s, ARD alpha 0.9 s), and the two could start a segment apart.
+- **No more crash at live start** (1 in 3 starts with the 30 s buffer): live TV now loads over
+  http, Mediathek and downloads stay on https.
 - **Picture width**: 1080p and 360p were shown 0.7 % and 2.2 % too narrow.
 - **Less mobile data**: Mediathek videos load at their bitrate instead of the full line speed
   (a 5 Mbit/s show pulled ~5 MB/s over Wi-Fi); live playlists are fetched compressed.

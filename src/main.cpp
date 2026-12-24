@@ -55,7 +55,7 @@ void preferSoftwareAudio()
 // flow control applies. docs/decisions/0007-buffering.md
 void preferHttp1()
 {
-    if (qEnvironmentVariableIsEmpty("SOUP_FORCE_HTTP1"))
+    if (qEnvironmentVariableIsEmpty("SOUP_FORCE_HTTP1") && !qEnvironmentVariableIsSet("ZAPPY_HTTP2"))
         qputenv("SOUP_FORCE_HTTP1", "1");
 }
 } // namespace
@@ -86,7 +86,7 @@ int main(int argc, char *argv[])
     DownloadManager downloads(&db, &network, &settings);
     HlsResolver hls;
     PlayerTuning playerTuning;
-    hls.setLiveDelay(qEnvironmentVariableIsSet("ZAPPY_BUFFER_OFF") ? 0 : playerTuning.bufferSeconds());
+    hls.setLiveDelay(qEnvironmentVariableIsSet("ZAPPY_BUFFER_OFF") || qEnvironmentVariableIsSet("ZAPPY_RELAY_OFF") ? 0 : playerTuning.bufferSeconds());
 
     QScopedPointer<QQuickView> view(SailfishApp::createView());
     QQmlContext *ctx = view->rootContext();

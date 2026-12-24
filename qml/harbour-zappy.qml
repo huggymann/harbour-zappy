@@ -217,6 +217,7 @@ ApplicationWindow {
             if (id !== app.resolveId)
                 return
             app.videoHeight = videoHeight
+            playerTuning.setAudioDelay(audioDelayMs)
             player.source = playUrl
             player.play()
         }

@@ -146,6 +146,39 @@ private slots:
         QVERIFY(Hls::window("#EXTM3U\n", base, 10, 0).isEmpty());
     }
 
+    void audioDelay()
+    {
+        // A TS packet with a PCR (adaptation field) of 1000.0 s, packed audio with an ID3 time of
+        // 1002.0 s: the sound must wait 2 s.
+        QByteArray ts(188, '\xff');
+        const qint64 pcr = 90000LL * 1000;
+        ts[0] = 0x47; ts[1] = 0x01; ts[2] = 0x00; ts[3] = 0x30; ts[4] = 7; ts[5] = 0x10;
+        ts[6] = char(pcr >> 25); ts[7] = char(pcr >> 17); ts[8] = char(pcr >> 9); ts[9] = char(pcr >> 1);
+        ts[10] = char((pcr & 1) << 7); ts[11] = 0;
+        QCOMPARE(Hls::segmentClock(ts), pcr);
+        const qint64 t = 90000LL * 1002;
+        QByteArray aac = QByteArray("ID3\x04\x00\x00\x00\x00\x00\x3fPRIV\x00\x00\x00\x35\x00\x00", 18)
+                + "com.apple.streaming.transportStreamTimestamp" + QByteArray(1, 0);
+        for (int i = 7; i >= 0; --i)
+            aac += char((t >> (8 * i)) & 0xff);
+        QCOMPARE(Hls::segmentClock(aac), t);
+        QCOMPARE(Hls::audioDelayMs(ts, aac), 2000);
+        QCOMPARE(Hls::audioDelayMs(ts, QByteArray("nothing")), 0);
+        // Across the 33-bit wrap.
+        QByteArray late = aac;
+        const qint64 small = 90000LL;
+        late.chop(8);
+        for (int i = 7; i >= 0; --i)
+            late += char((small >> (8 * i)) & 0xff);
+        QByteArray tsHigh = ts;
+        const qint64 high = (qint64(1) << 33) - 90000LL;
+        tsHigh[6] = char(high >> 25); tsHigh[7] = char(high >> 17); tsHigh[8] = char(high >> 9);
+        tsHigh[9] = char(high >> 1); tsHigh[10] = char((high & 1) << 7);
+        QCOMPARE(Hls::audioDelayMs(tsHigh, late), 2000);
+        QCOMPARE(Hls::liveStartUri("#EXTM3U\n#EXTINF:2,\na\n#EXTINF:2,\nb\n#EXTINF:2,\nc\n#EXTINF:2,\nd\n"),
+                 QStringLiteral("b"));
+    }
+
     void heightInUrl()
     {
         QCOMPARE(HlsResolver::heightInUrl(QStringLiteral("https://ctv-videos.daserste.de/x/DEGSM465724_15812_sendeton_1920x1080-50p-5000kbit.mp4")), 1080);

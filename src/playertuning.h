@@ -18,4 +18,7 @@ public:
     // Installs the hook once GStreamer's types exist (after QtMultimedia created its player).
     // Returns whether the hook is active.
     Q_INVOKABLE bool install();
+    // Delays the sound by ms against the picture (playbin's av-offset); 0 = none. For live
+    // streams with a separate audio rendition (HlsResolver::resolved).
+    Q_INVOKABLE void setAudioDelay(int ms);
 };
