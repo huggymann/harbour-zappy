@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+- **Sound and picture in step, steadily**: the picture is timed from its presentation time
+  instead of the encoder clock (PCR), like Zapp's player does. The PCR offset that 0.3.0
+  measured once at the start varies by up to 1.4 s from segment to segment, so the sound
+  could be off for a whole channel.
+- **Video decoder** setting (Settings → Player): hardware (default) or software. Software
+  decoding uses more battery and, for now, more memory with every channel switch.
+- **Switching channels** pauses briefly before it stops: fewer crashes of the hardware
+  decoder (40 switches in a row: 4 runs of 5 without a crash, before 2 of 6).
+
 ## [0.3.0] - 2026-12-24
 
 - **30 seconds buffer**: Zappy loads up to 30 s ahead, so short network gaps don't stop the

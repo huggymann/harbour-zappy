@@ -40,14 +40,28 @@ void applyLanguage()
 // Audio through the software AAC decoder of gstreamer1.0-libav (part of Sailfish's base system)
 // instead of Android's hardware one (droidadec): switching channels while droidadec flushes
 // makes Android's MediaCodec abort the process ("codec_looper", SIGABRT; seen on the
-// Xperia 10 III, SFOS 5.1). Video keeps the hardware decoder. docs/decisions/0002-playback.md
-void preferSoftwareAudio()
+// Xperia 10 III, SFOS 5.1). Video keeps the hardware decoder unless the user picked the
+// software one in the settings (player/videoDecoder = software, or ZAPPY_VIDEO_DECODER):
+// then droidvdec is ranked out and decodebin takes libav's avdec_h264.
+// docs/decisions/0002-playback.md
+void chooseDecoders()
 {
     if (!qEnvironmentVariableIsEmpty("GST_PLUGIN_FEATURE_RANK"))
         return;
-    if (QFile::exists(QStringLiteral("/usr/lib64/gstreamer-1.0/libgstlibav.so"))
-        || QFile::exists(QStringLiteral("/usr/lib/gstreamer-1.0/libgstlibav.so")))
+    if (!QFile::exists(QStringLiteral("/usr/lib64/gstreamer-1.0/libgstlibav.so"))
+        && !QFile::exists(QStringLiteral("/usr/lib/gstreamer-1.0/libgstlibav.so")))
+        return;
+    QString video = QString::fromUtf8(qgetenv("ZAPPY_VIDEO_DECODER"));
+    if (video.isEmpty()) {
+        const QString file = QDir::homePath() + QStringLiteral("/.config/org.zappy/harbour-zappy/settings.ini");
+        video = QSettings(file, QSettings::IniFormat).value(QStringLiteral("player/videoDecoder")).toString();
+    }
+    if (video == QLatin1String("software")) {
+        qputenv("GST_PLUGIN_FEATURE_RANK", "droidadec:NONE,droidvdec:NONE");
+        qInfo("Video decoder: software (avdec_h264)");
+    } else {
         qputenv("GST_PLUGIN_FEATURE_RANK", "droidadec:NONE");
+    }
 }
 // libsoup 3, which GStreamer's souphttpsrc uses, keeps receiving over HTTP/2 when the player
 // stops reading: a Mediathek MP4 then comes in at full line speed (5 MB/s on Wi-Fi for a
@@ -63,7 +77,7 @@ void preferHttp1()
 int main(int argc, char *argv[])
 {
     applyLanguage();
-    preferSoftwareAudio();
+    chooseDecoders();
     preferHttp1();
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
@@ -107,6 +121,7 @@ int main(int argc, char *argv[])
     dev.insert(QStringLiteral("search"), QString::fromUtf8(qgetenv("ZAPPY_SEARCH")));
     dev.insert(QStringLiteral("openFirst"), QString::fromUtf8(qgetenv("ZAPPY_OPEN_FIRST")));
     dev.insert(QStringLiteral("zoom"), QString::fromUtf8(qgetenv("ZAPPY_ZOOM")));
+    dev.insert(QStringLiteral("hardStop"), qEnvironmentVariableIsSet("ZAPPY_HARD_STOP"));
     ctx->setContextProperty(QStringLiteral("dev"), dev);
     view->setSource(SailfishApp::pathToMainQml());
     view->show();

@@ -46,6 +46,10 @@ nothing unless set.
 | `ZAPPY_BUFFER_OFF=1` | no 30 s buffer and no live relay: GStreamer's defaults, as in 0.2.0 (ADR 0007) |
 | `ZAPPY_RELAY_OFF=1` | 30 s buffer, but no live relay: live starts where hlsdemux starts, no audio delay |
 | `ZAPPY_HTTP2=1` | GStreamer may use HTTP/2 (no `SOUP_FORCE_HTTP1`) |
+| `ZAPPY_PCR=1` | tsdemux times video from the PCR again, with the measured audio delay (0.3.0) |
+| `ZAPPY_VIDEO_DECODER=software\|hardware` | overrides the video decoder setting |
+| `ZAPPY_AVDEC_DR=1` | software decoder with direct rendering (more memory per switch) |
+| `ZAPPY_HARD_STOP=1` | a channel switch stops the player at once, without the pause |
 | `ZAPPY_BUFFER_S`, `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB` | buffer length (30), seconds before playback starts (3), MB per stream (48) |
 
 ### Zapping
@@ -96,6 +100,17 @@ done
   offset came and went: it was in the programme. The journal logs the delay the player has
   ("Audio delay on the player"). The broadcasters' content itself doesn't drift: 10 min of ONE
   audio (AAC samples vs ID3) and video (PCR vs playlist) matched to the millisecond.
+
+2026-12-25 (Xperia 10 III, over Wi-Fi SSH; tests started with `nohup` on the phone so they
+survive a dropped connection):
+
+- A/V with `ignore-pcr`: capture of the sink monitor and six screenshots, matched against the
+  broadcaster's segments: −0.04 … +0.39 s (screenshot duration limits the precision).
+- 40 channel switches: `ignore-pcr` and immediate stop 4 crashes in 6 runs, PCR timing 1 in
+  3, `ignore-pcr` with the gentle stop 1 in 5; software decoder 0 in 4.
+- Software decoder: 3001 frames in 60 s at 1080p50, none late; ~170 % CPU (of 800 %); memory
+  after each of 12 switches 165 → 364 MB (direct rendering: 210 → 615 MB, hardware: 133 → 144
+  MB). `MALLOC_ARENA_MAX=2` changed nothing: a leak, not fragmentation.
 
 Not checked yet: armv7hl and i486 packages on a device or the emulator (they build and pass
 the validator), downloads over mobile data, very long downloads with resume.

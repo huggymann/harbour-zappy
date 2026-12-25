@@ -61,9 +61,15 @@ picture quality:
   the phone made the picture stutter on the GUI thread).
 - **Live over http**: the relay fetches its playlists over http and writes segment addresses
   as http. 24 starts: no crash (https: 7 of 24). Mediathek videos and downloads stay https.
-- **Audio delay**: before playback the relay reads the first 64 KB of the start video segment
-  (first PCR) and 4 KB of the audio segment (ID3 timestamp); the difference is set as
-  playbin's `av-offset` (`Hls::audioDelayMs`, ignored beyond 10 s).
+- **Picture timed from its PTS** (since 0.3.1, replaces the audio delay): `PlayerTuning` sets
+  `ignore-pcr` on every `tsdemux` (a property of its base class `mpegtsbase`, since
+  GStreamer 1.18). tsdemux then takes the first PTS as its base, as ExoPlayer does for HLS
+  (Zapp), and picture and sound meet as the broadcaster sends them: audio ID3 − video PTS
+  was 4–20 ms at every segment start for an hour (Das Erste, ONE), while PTS − PCR moved
+  between 0.6 and 2.0 s (Das Erste) and 1.5 and 2.0 s (ONE). The 0.3.0 correction measured
+  PTS − PCR once on the start segment and set it as playbin's `av-offset`; it is still
+  measured and logged, and `ZAPPY_PCR=1` brings that correction back. Checked at the
+  phone's output (screen and sound capture against the broadcast): −0.04 … +0.39 s.
 - **Picture size** set in `PlayerPage.qml`: the `VideoOutput` item is sized to 16:9 (fit, or
   fill when zoomed by a double tap) and stretched horizontally by padded ÷ real height; the
   real height comes from the HLS variant or a `WxH` in an MP4's address.

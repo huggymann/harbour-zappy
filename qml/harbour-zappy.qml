@@ -98,14 +98,45 @@ ApplicationWindow {
         playError = ""
         if (blockedOnMobile) {
             hls.cancel()
+            stopTimer.stop()
+            pendingUrl = ""
             player.stop()
             return
         }
         var cap = qualityCap < 0 ? 360 : qualityCap
         playerTuning.install()
-        player.stop()
-        player.source = ""
+        gentleStop()
         resolveId = hls.resolve(url, cap)
+    }
+
+    // Stopping a playing pipeline at once tears down Android's hardware video decoder while it
+    // is still busy (droidvdec drains it on PAUSED → READY) and MediaCodec aborts the app now
+    // and then (SIGABRT, exit 134). Pausing first and stopping a moment later lets it settle.
+    // ZAPPY_HARD_STOP=1 stops at once (dev.hardStop).
+    property string pendingUrl: ""
+    function gentleStop() {
+        pendingUrl = ""
+        if (player.playbackState === MediaPlayer.PlayingState && !dev.hardStop) {
+            player.pause()
+            stopTimer.restart()
+        } else if (!stopTimer.running) {
+            player.stop()
+            player.source = ""
+        }
+    }
+
+    Timer {
+        id: stopTimer
+        interval: 300
+        onTriggered: {
+            player.stop()
+            player.source = ""
+            if (app.pendingUrl !== "") {
+                player.source = app.pendingUrl
+                app.pendingUrl = ""
+                player.play()
+            }
+        }
     }
 
     function retry() {
@@ -138,6 +169,8 @@ ApplicationWindow {
         saveShowPosition()
         hls.cancel()
         resolveId = -1
+        stopTimer.stop()
+        pendingUrl = ""
         player.stop()
         player.source = ""
         current = null
@@ -218,6 +251,10 @@ ApplicationWindow {
                 return
             app.videoHeight = videoHeight
             playerTuning.setAudioDelay(audioDelayMs)
+            if (stopTimer.running) {
+                app.pendingUrl = playUrl
+                return
+            }
             player.source = playUrl
             player.play()
         }

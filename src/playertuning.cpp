@@ -43,6 +43,18 @@ bool hasProperty(gpointer object, const char *name)
 GObject *playbin = nullptr; // weak
 gint64 audioDelay = 0;      // ns
 
+// tsdemux times the picture from the PCR (encoder clock) by default: video ends up at
+// segment start + (PTS - PCR), 0.6-2.0 s late on ARD and varying from segment to segment,
+// while packed audio is timed from its ID3 PTS. With ignore-pcr tsdemux times from the first
+// PTS, like ExoPlayer (Zapp) does for HLS: picture and sound then meet as the broadcaster
+// sends them (4-20 ms apart), with no correction. ZAPPY_PCR=1 restores the PCR timing and the
+// measured av-offset correction.
+bool ignorePcr()
+{
+    static const bool ignore = !qEnvironmentVariableIsSet("ZAPPY_PCR");
+    return ignore;
+}
+
 void applyAudioDelay()
 {
     // "Positive values make the audio ahead of the video": a delay is negative.
@@ -85,6 +97,11 @@ gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params
         if (bin && std::strcmp(G_OBJECT_TYPE_NAME(bin), "GstPlayBin") == 0)
             trackPlaybin(bin);
     }
+    if (std::strcmp(type, "GstTSDemux") == 0 && ignorePcr() && hasProperty(element, "ignore-pcr"))
+        g_object_set(element, "ignore-pcr", TRUE, NULL);
+    if (std::strcmp(type, "avdec_h264") == 0 && hasProperty(element, "direct-rendering")
+        && !qEnvironmentVariableIsSet("ZAPPY_AVDEC_DR"))
+        g_object_set(element, "direct-rendering", FALSE, NULL);
     if (qEnvironmentVariableIsSet("ZAPPY_BUFFER_OFF"))
         return TRUE;
 
@@ -118,6 +135,10 @@ int PlayerTuning::bufferSeconds() const
 
 void PlayerTuning::setAudioDelay(int ms)
 {
+    if (ignorePcr() && ms) {
+        qInfo("PTS - PCR of the start segment: %d ms (no correction: tsdemux ignores the PCR)", ms);
+        ms = 0;
+    }
     audioDelay = gint64(ms) * 1000000;
     applyAudioDelay();
 }

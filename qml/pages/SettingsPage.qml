@@ -81,6 +81,25 @@ Page {
                 checked: settings.backgroundPlayback
                 onClicked: settings.backgroundPlayback = checked
             }
+            ComboBox {
+                id: decoderCombo
+                readonly property var values: ["hardware", "software"]
+                //% "Video decoder"
+                label: qsTrId("zappy-settings-decoder")
+                //% "Takes effect when Zappy starts the next time."
+                description: currentIndex !== initialIndex ? qsTrId("zappy-settings-language-restart")
+                    //% "Software decoding uses more battery and can stutter at 1080p."
+                    : (currentIndex === 1 ? qsTrId("zappy-settings-decoder-software-desc") : "")
+                property int initialIndex: -1
+                currentIndex: Math.max(0, values.indexOf(settings.videoDecoder))
+                Component.onCompleted: initialIndex = currentIndex
+                menu: ContextMenu {
+                    //% "Hardware (recommended)"
+                    MenuItem { text: qsTrId("zappy-settings-decoder-hardware"); onClicked: settings.videoDecoder = "hardware" }
+                    //% "Software"
+                    MenuItem { text: qsTrId("zappy-settings-decoder-software"); onClicked: settings.videoDecoder = "software" }
+                }
+            }
             TextSwitch {
                 //% "Subtitles"
                 text: qsTrId("zappy-subtitles")

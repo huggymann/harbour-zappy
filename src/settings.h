@@ -35,6 +35,7 @@ class Settings : public QObject
     Q_PROPERTY(bool searchHistory READ searchHistory WRITE setSearchHistory NOTIFY searchHistoryChanged)
     Q_PROPERTY(bool landscapePlayer READ landscapePlayer WRITE setLandscapePlayer NOTIFY landscapePlayerChanged)
     Q_PROPERTY(bool backgroundPlayback READ backgroundPlayback WRITE setBackgroundPlayback NOTIFY backgroundPlaybackChanged)
+    Q_PROPERTY(QString videoDecoder READ videoDecoder WRITE setVideoDecoder NOTIFY videoDecoderChanged)
     Q_PROPERTY(bool subtitles READ subtitles WRITE setSubtitles NOTIFY subtitlesChanged)
     Q_PROPERTY(int sleepMinutes READ sleepMinutes WRITE setSleepMinutes NOTIFY sleepMinutesChanged)
     Q_PROPERTY(QStringList channelOrder READ channelOrder WRITE setChannelOrder NOTIFY channelOrderChanged)
@@ -50,6 +51,8 @@ class Settings : public QObject
     ZAPPY_SETTING(bool, landscapePlayer, setLandscapePlayer, "player/landscape", true)
     ZAPPY_SETTING(bool, backgroundPlayback, setBackgroundPlayback, "player/background", true)
     ZAPPY_SETTING(bool, subtitles, setSubtitles, "player/subtitles", false)
+    // "hardware" (droidvdec) or "software" (avdec_h264); read by main.cpp at start.
+    ZAPPY_SETTING(QString, videoDecoder, setVideoDecoder, "player/videoDecoder", QStringLiteral("hardware"))
     ZAPPY_SETTING(int, sleepMinutes, setSleepMinutes, "player/sleepMinutes", 30)
     ZAPPY_SETTING(QStringList, channelOrder, setChannelOrder, "channels/order", QStringList())
     ZAPPY_SETTING(QStringList, hiddenChannels, setHiddenChannels, "channels/hidden", QStringList())
@@ -69,6 +72,7 @@ signals:
     void landscapePlayerChanged();
     void backgroundPlaybackChanged();
     void subtitlesChanged();
+    void videoDecoderChanged();
     void sleepMinutesChanged();
     void channelOrderChanged();
     void hiddenChannelsChanged();

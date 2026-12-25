@@ -38,6 +38,19 @@ with `hls`/`adaptivedemux2`, `soup`, `droid` (hardware decoders), `ttmlsubs`, an
   134; found with gdb on the Xperia 10 III, 2026-12-23; two `droidvdec` instances were alive
   at the time). With one variant, 75 channel switches in a row (2–8 s apart) passed. The cost
   is that the stream won't step down on a weak connection; the user picks a lower cap instead.
+- Video decoder setting (Settings → Player, since 0.3.1): hardware (`droidvdec`, default) or
+  software (`avdec_h264`, libav). `main.cpp` reads it before GStreamer loads and ranks
+  `droidvdec` out for software; it takes effect at the next start. Software on the
+  Xperia 10 III: 1080p50 with no late frame in 60 s at ~1.7 of 8 cores, no crash in 4 × 40
+  channel switches, but ~18 MB stay allocated per switch (35 MB with direct rendering, which
+  `PlayerTuning` turns off; `ZAPPY_AVDEC_DR=1` keeps it). Hardware: 130–170 MB throughout.
+  Other decoders: `openh264` isn't installed, and V4L2 (`venus_dec`) belongs to the
+  system/camera group.
+- Switching channels pauses the playing pipeline and stops it 300 ms later
+  (`gentleStop()` in `harbour-zappy.qml`; `ZAPPY_HARD_STOP=1` stops at once). droidvdec drains
+  Android's codec on PAUSED → READY while the sink already flushes, and MediaCodec aborts now
+  and then (exit 134). 40 switches in a row: 4 runs of 5 without a crash (stopping at once:
+  2 of 6). The rest is in gst-droid's drain/stop.
 - Audio is decoded in software (`avdec_aac` from gstreamer1.0-libav, part of Sailfish's base
   system); `main.cpp` sets `GST_PLUGIN_FEATURE_RANK=droidadec:NONE` when libav is present.
   AAC costs little CPU, and it takes the second hardware codec out of the same teardown
