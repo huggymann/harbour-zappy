@@ -45,6 +45,13 @@ public:
     // The local file, if the show is downloaded and the file still there.
     Q_INVOKABLE QString localFile(const QString &id) const;
     Q_INVOKABLE QString localSubtitle(const QString &id) const;
+    // The growing .part file of the download running now, if it can already be played: an MP4
+    // whose moov box sits complete at its start (most ARD, ZDF and arte files; some BR files
+    // put it at the end). "" otherwise.
+    Q_INVOKABLE QString partialFile(const QString &id) const;
+    // Share of the running download that is on disk (0..1); 1 when done, -1 when it isn't
+    // running.
+    Q_INVOKABLE double downloadedFraction(const QString &id) const;
     Q_INVOKABLE qint64 freeSpace() const;
 
 signals:

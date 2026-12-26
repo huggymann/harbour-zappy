@@ -57,16 +57,58 @@ ApplicationWindow {
         playChannel(channels.get(row).channelId)
     }
 
-    // quality: "low", "medium", "high" or "" (from the quality cap).
-    function playShow(show, quality, startMs) {
+    // quality: "low", "medium", "high" or "" (from the quality cap). network: don't play from
+    // a download that is still running (the user picked a quality, or the download fell behind).
+    function playShow(show, quality, startMs, network) {
         if (!show || !show.id)
             return
         saveShowPosition()
         var local = downloads.localFile(show.id)
+        var partial = local || network ? "" : downloads.partialFile(show.id)
         var q = quality || qualityFor(show)
-        current = { kind: "show", show: show, quality: local ? "local" : q }
-        pendingSeek = startMs !== undefined ? startMs : resumePosition(show.id)
-        start(local || videoUrl(show, q))
+        var from = startMs !== undefined ? startMs : resumePosition(show.id)
+        // Resuming past what is on disk: from the network.
+        if (partial && !partialCoversShow(show, from, 0))
+            partial = ""
+        current = { kind: "show", show: show, quality: local ? "local" : partial ? "partial" : q }
+        pendingSeek = from
+        start(local || partial || videoUrl(show, q))
+    }
+
+    // Playing a running download (current.quality "partial") stays this far behind what is on
+    // disk; closer, or past it, playback goes on from the network at the same position.
+    readonly property int partialMarginMs: 20000
+    readonly property bool playingPartial: isShow && current.quality === "partial"
+
+    // Whether position ms is safely on disk. Length: the player's, else the show's (seconds).
+    function partialCoversShow(show, ms, length) {
+        var f = downloads.downloadedFraction(show.id)
+        if (f >= 1)
+            return true
+        if (f < 0)
+            return false
+        if (length <= 0)
+            length = (show.duration || 0) * 1000
+        if (length <= 0)
+            return ms < partialMarginMs
+        return ms + partialMarginMs < f * length
+    }
+
+    function partialCovers(ms) {
+        return partialCoversShow(current.show, ms, player.duration)
+    }
+
+    function leavePartial(ms) {
+        console.info("Download behind playback: going on from the network at", ms)
+        playShow(current.show, "", ms, true)
+    }
+
+    // Every seek of a show goes through here.
+    function seek(ms) {
+        if (playingPartial && !partialCovers(ms))
+            leavePartial(ms)
+        else
+            player.seek(ms)
     }
 
     function resumePosition(id) {
@@ -143,7 +185,7 @@ ApplicationWindow {
         if (isLive)
             playChannel(current.channelId)
         else if (isShow)
-            playShow(current.show, current.quality === "local" ? "" : current.quality, player.position)
+            playShow(current.show, current.quality === "local" || current.quality === "partial" ? "" : current.quality, player.position)
     }
 
     function allowMobile() {
@@ -196,7 +238,7 @@ ApplicationWindow {
             var c = channelNow()
             return c ? c.streamUrl : ""
         }
-        return isShow ? videoUrl(current.show, current.quality === "local" ? "high" : current.quality) : ""
+        return isShow ? videoUrl(current.show, current.quality === "local" || current.quality === "partial" ? "high" : current.quality) : ""
     }
 
     // The system share sheet (e-mail, messages, Bluetooth, clipboard, …).
@@ -288,6 +330,12 @@ ApplicationWindow {
                 seek(app.pendingSeek)
                 app.pendingSeek = 0
             }
+            if (status === MediaPlayer.EndOfMedia && app.playingPartial
+                    && downloads.downloadedFraction(app.current.show.id) < 1) {
+                // The end of what was on disk, not of the show.
+                app.leavePartial(position)
+                return
+            }
             if (status === MediaPlayer.EndOfMedia && app.isShow) {
                 db.savePosition(app.current.show, duration, duration)
             }
@@ -300,6 +348,16 @@ ApplicationWindow {
                 seek(app.pendingSeek)
                 app.pendingSeek = 0
             }
+        }
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: app.playingPartial && app.playing
+        onTriggered: {
+            if (!app.partialCovers(player.position))
+                app.leavePartial(player.position)
         }
     }
 

@@ -11,6 +11,9 @@ versions follow [Semantic Versioning](https://semver.org).
   could be off for a whole channel.
 - **Video decoder** setting (Settings → Player): hardware (default) or software. Software
   decoding uses more battery and, for now, more memory with every channel switch.
+- **Play while downloading**: a show whose download is still running plays from the file
+  being downloaded (most ARD, ZDF and arte shows), so it isn't loaded twice; if playback
+  catches up or jumps ahead, it goes on from the network.
 - **Switching channels** pauses briefly before it stops: fewer crashes of the hardware
   decoder (40 switches in a row: 4 runs of 5 without a crash, before 2 of 6).
 

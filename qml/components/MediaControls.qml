@@ -62,15 +62,15 @@ MprisPlayer {
     onPauseRequested: app.player.pause()
     onPlayPauseRequested: app.togglePlay()
     onStopRequested: app.player.pause()
-    onNextRequested: app.isLive ? app.zap(1) : app.player.seek(app.player.position + 10000)
-    onPreviousRequested: app.isLive ? app.zap(-1) : app.player.seek(Math.max(0, app.player.position - 10000))
+    onNextRequested: app.isLive ? app.zap(1) : app.seek(app.player.position + 10000)
+    onPreviousRequested: app.isLive ? app.zap(-1) : app.seek(Math.max(0, app.player.position - 10000))
     onSeekRequested: {
         var p = Math.max(0, app.player.position + offset)
-        app.player.seek(p)
+        app.seek(p)
         seeked(p)
     }
     onSetPositionRequested: {
-        app.player.seek(position)
+        app.seek(position)
         seeked(position)
     }
 }

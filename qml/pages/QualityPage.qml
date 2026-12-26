@@ -66,7 +66,7 @@ Page {
                         settings.qualityWifi = modelData.value
                     app.retry()
                 } else {
-                    app.playShow(app.current.show, modelData.value, app.player.position)
+                    app.playShow(app.current.show, modelData.value, app.player.position, true)
                 }
                 pageStack.pop()
             }

@@ -330,6 +330,47 @@ QString DownloadManager::localFile(const QString &id) const
     return QString();
 }
 
+QString DownloadManager::partialFile(const QString &id) const
+{
+    if (id != m_currentId || m_reply.isNull() || m_total <= 0)
+        return QString();
+    QFile f(m_file.fileName());
+    if (!f.open(QIODevice::ReadOnly))
+        return QString();
+    const qint64 size = f.size();
+    qint64 pos = 0;
+    // Top-level boxes: ftyp, maybe free/uuid, then moov before mdat.
+    for (int i = 0; i < 8 && pos + 8 <= size; ++i) {
+        f.seek(pos);
+        const QByteArray head = f.read(16);
+        if (head.size() < 8)
+            return QString();
+        qint64 box = (quint32(quint8(head[0])) << 24) | (quint32(quint8(head[1])) << 16)
+                     | (quint32(quint8(head[2])) << 8) | quint32(quint8(head[3]));
+        const QByteArray type = head.mid(4, 4);
+        if (box == 1 && head.size() >= 16) {
+            box = 0;
+            for (int b = 8; b < 16; ++b)
+                box = (box << 8) | quint8(head[b]);
+        }
+        if (box < 8)
+            return QString();
+        if (type == "moov")
+            return pos + box <= size ? QUrl::fromLocalFile(f.fileName()).toString() : QString();
+        if (type == "mdat")
+            return QString();
+        pos += box;
+    }
+    return QString();
+}
+
+double DownloadManager::downloadedFraction(const QString &id) const
+{
+    if (id == m_currentId && !m_reply.isNull())
+        return m_total > 0 ? qMin(1.0, double(m_file.pos()) / double(m_total)) : 0.0;
+    return localFile(id).isEmpty() ? -1.0 : 1.0;
+}
+
 QString DownloadManager::localSubtitle(const QString &id) const
 {
     const QString path = m_db->state(id).value(QStringLiteral("dlSubtitlePath")).toString();

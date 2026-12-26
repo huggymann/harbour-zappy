@@ -14,3 +14,11 @@ Date: 2026-12-23 · Status: accepted
 - One download at a time, the rest queued (keeps bandwidth for the running one, like Zapp's
   WorkManager queue).
 - Notifications (`Nemo.Notifications`) when a download finishes or fails.
+- Playing a show whose download is running (since 0.3.1) plays the growing `.part` file when
+  its `moov` box sits complete at the start (`DownloadManager::partialFile`; ARD, tagesschau,
+  ZDF and arte files checked, some BR files put `moov` at the end and stream as before).
+  Playback keeps 20 s behind what is on disk (estimated from the share downloaded and the
+  length); closer, on a seek or resume past it, when the download stops, or at a false end of
+  file, it goes on from the network at the same position. The rename to `.mp4` at the end
+  doesn't disturb it: the player keeps the open file. Saves the second download of the same
+  show; Zapp streams in this case.

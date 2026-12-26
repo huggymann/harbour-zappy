@@ -41,7 +41,7 @@ nothing unless set.
 | `ZAPPY_AUTOPLAY=<channel id>` | plays that live channel (`das_erste`, `zdf`, `arte`, …, see `data/channels.json`) and opens the player |
 | `ZAPPY_PAGE=<Page>.qml` | opens that page from `qml/pages/` |
 | `ZAPPY_SEARCH=<text>` | searches the Mediathek for it |
-| `ZAPPY_OPEN_FIRST=play\|download\|show` | with `ZAPPY_SEARCH`: plays the first result, downloads it (low quality) or opens its page |
+| `ZAPPY_OPEN_FIRST=play\|download\|download-play[-middle]\|show` | with `ZAPPY_SEARCH`: plays the first result, downloads it (low quality), downloads it and plays it from the growing file 8 s later (`-middle`: from halfway, which goes to the network), or opens its page |
 | `ZAPPY_ZOOM=1` | the player starts zoomed (picture fills the screen) |
 | `ZAPPY_BUFFER_OFF=1` | no 30 s buffer and no live relay: GStreamer's defaults, as in 0.2.0 (ADR 0007) |
 | `ZAPPY_RELAY_OFF=1` | 30 s buffer, but no live relay: live starts where hlsdemux starts, no audio delay |
@@ -111,6 +111,12 @@ survive a dropped connection):
 - Software decoder: 3001 frames in 60 s at 1080p50, none late; ~170 % CPU (of 800 %); memory
   after each of 12 switches 165 → 364 MB (direct rendering: 210 → 615 MB, hardware: 133 → 144
   MB). `MALLOC_ARENA_MAX=2` changed nothing: a leak, not fragmentation.
+
+2026-12-26, play while downloading (second Xperia 10 III): "Tatort" (low, 482 MB) downloading,
+played 8 s later from the `.part` (filesrc, no HTTP stream), still playing after the download
+finished and the file was renamed; "Polizeiruf 110" played from halfway went to the network
+while the download went on. Not driven: the download falling behind during playback (on
+Wi-Fi it runs far ahead).
 
 Not checked yet: armv7hl and i486 packages on a device or the emulator (they build and pass
 the validator), downloads over mobile data, very long downloads with resume.

@@ -271,7 +271,7 @@ Page {
                     if (app.isLive)
                         app.zap(-1)
                     else
-                        app.player.seek(Math.max(0, app.player.position - 10000))
+                        app.seek(Math.max(0, app.player.position - 10000))
                 }
             }
             IconButton {
@@ -290,7 +290,7 @@ Page {
                     if (app.isLive)
                         app.zap(1)
                     else
-                        app.player.seek(Math.min(app.player.duration, app.player.position + 10000))
+                        app.seek(Math.min(app.player.duration, app.player.position + 10000))
                 }
             }
         }
@@ -330,7 +330,7 @@ Page {
                     enabled: app.player.seekable
                     valueText: Format.clock(sliderValue) + " / " + Format.clock(app.player.duration)
                     onReleased: {
-                        app.player.seek(sliderValue)
+                        app.seek(sliderValue)
                         page.showControls()
                     }
                     onPressedChanged: if (pressed) hideTimer.stop()

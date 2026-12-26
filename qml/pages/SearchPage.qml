@@ -42,6 +42,12 @@ Page {
             if (dev.openFirst === "play") {
                 app.playShow(get(0), "", undefined)
                 app.openPlayer()
+            } else if (dev.openFirst === "download-play" || dev.openFirst === "download-play-middle") {
+                // Download, then play while it runs (playing from the growing file).
+                var first = get(0)
+                downloads.start(first, "low")
+                devPlayTimer.show = first
+                devPlayTimer.start()
             } else {
                 if (dev.openFirst === "download")
                     downloads.start(get(0), "low")
@@ -52,6 +58,17 @@ Page {
 
         minDuration: page.filter ? page.filter.minDuration : 0
         maxDuration: page.filter ? page.filter.maxDuration : 0
+    }
+
+    Timer {
+        id: devPlayTimer
+        property var show
+        interval: 8000
+        onTriggered: {
+            // -middle: start halfway, past what is on disk, to see the switch to the network.
+            app.playShow(show, "", dev.openFirst === "download-play-middle" ? (show.duration || 0) * 500 : 0)
+            app.openPlayer()
+        }
     }
 
     ListModel { id: history }
