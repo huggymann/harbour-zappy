@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 Name:       harbour-zappy
 Summary:    German public television: live streams and Mediathek
-Version:    0.3.0
+Version:    0.3.1
 Release:    1
 License:    GPLv3
 URL:        https://github.com/huggymann/harbour-zappy
@@ -76,6 +76,9 @@ desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/application
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Sun Dec 27 2026 Zappy contributors - 0.3.1-1
+- Picture timed from its PTS; video decoder setting; play while downloading; 2 min Mediathek
+  buffer shown in the seek bar, jumps within it; no stutter during downloads; same tab menu
 * Thu Dec 24 2026 Zappy contributors - 0.3.0-1
 - 30 s buffer; sound and picture in step on live TV; full picture width; less mobile data
 * Wed Dec 23 2026 Zappy contributors - 0.2.0-1

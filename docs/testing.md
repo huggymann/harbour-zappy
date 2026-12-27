@@ -49,6 +49,12 @@ nothing unless set.
 | `ZAPPY_PCR=1` | tsdemux times video from the PCR again, with the measured audio delay (0.3.0) |
 | `ZAPPY_VIDEO_DECODER=software\|hardware` | overrides the video decoder setting |
 | `ZAPPY_AVDEC_DR=1` | software decoder with direct rendering (more memory per switch) |
+| `ZAPPY_KEEP_CONTROLS=1` | the player's controls stay visible (screenshots) |
+| `ZAPPY_DL_QUALITY=high\|medium\|low` | quality of the `ZAPPY_OPEN_FIRST` download modes (low) |
+| `ZAPPY_FRAME_PROBE=1` | logs every 5 s how long the GUI thread was blocked (stutter) |
+| `ZAPPY_DL_SAVE_MS` | how often a download saves its progress (1000) |
+| `ZAPPY_VOD_BUFFER_S`, `ZAPPY_VOD_BUFFER_MB` | Mediathek buffer (120 s, 128 MB) |
+| `ZAPPY_VOD_RING_MB` | Mediathek ring buffer in the cache (256 MB; 0 = a jump drops the buffer) |
 | `ZAPPY_HARD_STOP=1` | a channel switch stops the player at once, without the pause |
 | `ZAPPY_BUFFER_S`, `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB` | buffer length (30), seconds before playback starts (3), MB per stream (48) |
 
@@ -117,6 +123,25 @@ played 8 s later from the `.part` (filesrc, no HTTP stream), still playing after
 finished and the file was renamed; "Polizeiruf 110" played from halfway went to the network
 while the download went on. Not driven: the download falling behind during playback (on
 Wi-Fi it runs far ahead).
+
+2026-12-26, Mediathek buffer (second Xperia 10 III, `GST_DEBUG=queue2:4`): a 1715 MB HD show
+held 78–84 MB in uridecodebin's `queue2` (limit 84 MB = 120 s); the line in the seek bar
+stood about 2 min past the handle. Before: 2 MB.
+
+2026-12-27 (first Xperia 10 III, reset, at 192.168.178.100; seeks driven over MPRIS with
+`dbus-send`, the service is `org.mpris.MediaPlayer2.harbour-zappy.instanceN`):
+
+- Ring buffer: buffer filled, then 6 × +10 s and 3 × −10 s: 0 new requests (`souphttpsrc`
+  `do_seek` in `GST_DEBUG=souphttpsrc:5`), without it (`ZAPPY_VOD_RING_MB=0`) 9.
+- Seek crashes (hardware decoder): random jumps until it died, 40 per round: 3 s apart 1 crash
+  in 114 seeks, 1.2 s apart 1 in 102; paused before each seek 2 in 190. Bursts of 8 × +10 s
+  0.3 s apart died in the 3rd to 5th burst, with seeks merged too.
+- Stutter while playing a running download (high, ~7 MB/s over Wi-Fi), `ZAPPY_FRAME_PROBE=1`:
+  network playback longest GUI gap ≤ 45 ms; from the `.part` gaps of 55–190 ms every few
+  seconds; without the global revision per progress step fewer; without progress saves
+  (`ZAPPY_DL_SAVE_MS=1000000`) one of 82 ms in 100 s; with WAL and `synchronous = NORMAL`
+  ≤ 53 ms. CPU 75 % idle throughout: the GUI thread waited for the flash.
+- Das Erste live after the buffer changes: starts, no ring buffer, GUI gaps ≤ 34 ms.
 
 Not checked yet: armv7hl and i486 packages on a device or the emulator (they build and pass
 the validator), downloads over mobile data, very long downloads with resume.

@@ -45,24 +45,7 @@ Page {
             }
         }
 
-        PullDownMenu {
-            MenuItem {
-                //% "About Zappy"
-                text: qsTrId("zappy-about")
-                onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml"))
-            }
-            MenuItem {
-                //% "Settings"
-                text: qsTrId("zappy-settings")
-                onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
-            }
-            MenuItem {
-                visible: !!app.current
-                //% "Back to the player"
-                text: qsTrId("zappy-back-to-player")
-                onClicked: app.openPlayer()
-            }
-        }
+        TabMenu { }
 
         delegate: ChannelTile {
             width: grid.cellWidth

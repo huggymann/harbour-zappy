@@ -92,7 +92,7 @@ Page {
             }
         }
 
-        PullDownMenu {
+        TabMenu {
             busy: shows.loading
             MenuItem {
                 //% "Filter"

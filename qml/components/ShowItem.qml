@@ -10,7 +10,13 @@ ListItem {
 
     property var show
     // From the database; re-read when anything changes there.
-    readonly property var info: (db.revision, show ? db.state(show.id) : ({}))
+    // db.revision: any change; showChanged: this show's download progress.
+    property int progressTick: 0
+    readonly property var info: (db.revision, progressTick, show ? db.state(show.id) : ({}))
+    Connections {
+        target: db
+        onShowChanged: if (item.show && id === item.show.id) item.progressTick++
+    }
     readonly property bool downloaded: info.dlStatus === 3
     readonly property bool downloading: info.dlStatus === 1 || info.dlStatus === 2 || info.dlStatus === 5
 

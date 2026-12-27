@@ -37,7 +37,7 @@ Page {
     Timer {
         id: hideTimer
         interval: 4000
-        running: page.controlsVisible && app.playing
+        running: page.controlsVisible && app.playing && !dev.keepControls
         onTriggered: page.controlsVisible = false
     }
 
@@ -271,7 +271,7 @@ Page {
                     if (app.isLive)
                         app.zap(-1)
                     else
-                        app.seek(Math.max(0, app.player.position - 10000))
+                        app.seekBy(-10000)
                 }
             }
             IconButton {
@@ -290,7 +290,7 @@ Page {
                     if (app.isLive)
                         app.zap(1)
                     else
-                        app.seek(Math.min(app.player.duration, app.player.position + 10000))
+                        app.seekBy(10000)
                 }
             }
         }
@@ -339,6 +339,42 @@ Page {
                         property: "value"
                         value: app.player.position
                         when: !seekSlider.down
+                    }
+
+                    // What is loaded ahead, like Zapp's bar: a paler glass line between the
+                    // groove and the progress. Geometry of Silica's Slider (5.1): the groove is
+                    // _backgroundItem, the progress _progressBarItem.
+                    property real buffered: -1
+                    Timer {
+                        interval: 1000
+                        repeat: true
+                        triggeredOnStart: true
+                        running: page.controlsVisible && app.isShow && Qt.application.active
+                        onTriggered: seekSlider.buffered = app.bufferedPosition()
+                    }
+                    Rectangle {
+                        id: bufLine
+                        readonly property Item groove: seekSlider._backgroundItem || null
+                        readonly property real share: seekSlider.buffered > 0 && seekSlider.maximumValue > 0
+                                                      ? Math.min(1, seekSlider.buffered / seekSlider.maximumValue) : 0
+                        // The groove item is wider than the line it paints by paddingMedium per side.
+                        readonly property real lineX: groove ? groove.x + Theme.paddingMedium : 0
+                        readonly property real lineWidth: groove ? groove.width - 2 * Theme.paddingMedium : 0
+                        visible: groove !== null && share > 0
+                        x: lineX
+                        width: lineWidth * share
+                        height: Math.max(2, Math.round(Theme.paddingSmall / 2))
+                        radius: height / 2
+                        anchors.verticalCenter: groove ? groove.verticalCenter : undefined
+                        z: groove ? groove.z + 0.5 : 0
+                        color: Theme.rgba(Theme.primaryColor, 0.4)
+                    }
+                    Component.onCompleted: {
+                        // Draw the progress and the handle over the buffered line.
+                        if (seekSlider._progressBarItem)
+                            seekSlider._progressBarItem.z = 1
+                        if (seekSlider._highlightItem)
+                            seekSlider._highlightItem.z = 2
                     }
                 }
 

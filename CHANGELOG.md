@@ -3,7 +3,7 @@
 All notable changes to Zappy. The format follows [Keep a Changelog](https://keepachangelog.com),
 versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-27
 
 - **Sound and picture in step, steadily**: the picture is timed from its presentation time
   instead of the encoder clock (PCR), like Zapp's player does. The PCR offset that 0.3.0
@@ -14,6 +14,17 @@ versions follow [Semantic Versioning](https://semver.org).
 - **Play while downloading**: a show whose download is still running plays from the file
   being downloaded (most ARD, ZDF and arte shows), so it isn't loaded twice; if playback
   catches up or jumps ahead, it goes on from the network.
+- **Mediathek buffer of 2 minutes**: shows load up to 120 s ahead (before, despite the
+  30 s setting, only 2 MB, a few seconds of HD). The seek bar shows how far it reaches as a
+  faint line, like Zapp; for a download it shows how much of the file is there.
+- **Jumping in a show keeps what's loaded**: ±10 s and the seek bar jump within the buffer
+  without loading again (the loaded part stays in a 256 MB file in the cache, ahead and
+  behind). Several quick jumps become one.
+- **No stutter while a download runs**: saving the download's progress waited for the flash
+  each second and made the picture jerk; the database no longer syncs every write, and the
+  lists no longer reload for each progress step.
+- **Same menu on all three tabs**: About, Settings and Back to the player everywhere; the
+  Mediathek adds Filter and Refresh.
 - **Switching channels** pauses briefly before it stops: fewer crashes of the hardware
   decoder (40 switches in a row: 4 runs of 5 without a crash, before 2 of 6).
 

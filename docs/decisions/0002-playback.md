@@ -61,3 +61,13 @@ with `hls`/`adaptivedemux2`, `soup`, `droid` (hardware decoders), `ttmlsubs`, an
 - mpv / libVLC: not on the Harbour list, would have to be bundled (size, licences, Chum-only).
 - Letting GStreamer adapt always: fine on Wi-Fi, but users on mobile data want a cap (Zapp's
   main network setting).
+
+## Addition (0.3.1): seeking
+
+droidvdec can't flush its codec: on every seek it drains, stops and destroys it and creates a
+new one on the next frame (`gst_droidvdec_flush` marks it dirty), the same teardown as a
+channel switch. About 1 seek in 100 makes MediaCodec abort the app (exit 134, "kWhatError:
+STOPPING following kWhatError:STOPPING"): 1 in 114 seeks 3 s apart, 1 in 102 1.2 s apart,
+2 in 190 with a pause before each seek (so no pause). Zappy merges seeks within 1 s into one
+(`app.seek`, `app.seekBy`: 8 taps on +10 s give 2–3 seeks). The rest needs a fix in gst-droid;
+the software decoder doesn't have it.

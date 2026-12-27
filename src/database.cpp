@@ -57,6 +57,11 @@ bool Database::exec(const QString &sql, const QVariantList &args) const
 void Database::migrate()
 {
     QSqlQuery q(QSqlDatabase::database(m_connection));
+    // WAL without a sync per commit: a commit waited for the flash (fsync) on the GUI thread,
+    // up to ~190 ms, and the picture stuttered while a download saved its progress each second.
+    // A power cut may lose the last commits, not the database.
+    q.exec(QStringLiteral("PRAGMA journal_mode = WAL"));
+    q.exec(QStringLiteral("PRAGMA synchronous = NORMAL"));
     q.exec(QStringLiteral("PRAGMA user_version"));
     const int version = q.next() ? q.value(0).toInt() : 0;
     if (version < 1) {
@@ -247,7 +252,9 @@ void Database::setDownload(const QString &id, int status, const QString &quality
 void Database::setDownloadProgress(const QString &id, qint64 bytes, qint64 total)
 {
     exec(QStringLiteral("UPDATE shows SET dl_bytes = ?, dl_total = ? WHERE id = ?"), QVariantList() << bytes << total << id);
-    touch(id);
+    // Only this show: a new revision made every show row in every list query its state again,
+    // each second of a download, on the GUI thread (the picture stuttered while playing).
+    emit showChanged(id);
 }
 
 void Database::setDownloadStatus(const QString &id, int status, const QString &error)

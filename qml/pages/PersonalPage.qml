@@ -30,12 +30,7 @@ Page {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
 
-        PullDownMenu {
-            MenuItem {
-                text: qsTrId("zappy-settings")
-                onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
-            }
-        }
+        TabMenu { }
 
         Column {
             id: column

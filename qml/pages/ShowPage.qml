@@ -11,7 +11,13 @@ Page {
     property var show
     // Opened from the player: "play" just goes back.
     property bool fromPlayer: false
-    readonly property var info: (db.revision, show ? db.state(show.id) : ({}))
+    // db.revision: any change; showChanged: this show's download progress.
+    property int progressTick: 0
+    readonly property var info: (db.revision, progressTick, show ? db.state(show.id) : ({}))
+    Connections {
+        target: db
+        onShowChanged: if (page.show && id === page.show.id) page.progressTick++
+    }
     readonly property bool downloaded: info.dlStatus === 3
     readonly property bool downloadBusy: info.dlStatus === 1 || info.dlStatus === 2 || info.dlStatus === 5
     readonly property bool downloadFailed: info.dlStatus === 4

@@ -40,6 +40,11 @@ picture quality:
   360 → 368) and Sailfish's video renderer (`gstvideotexturebackend`) fits that padded size;
   it reports no `sourceRect` and ignores `fillMode`. Measured: 1906 px instead of 1920 at
   1080p, 1878 at 360p, 1920 at 720p.
+- **Mediathek buffer was 2 MB** (found in 0.3.1). playbin sets uridecodebin's
+  `buffer-duration` and `buffer-size` itself after adding it, so the `queue2` that uridecodebin
+  puts behind `souphttpsrc` for an MP4 ran with its defaults: 2 MB, a few seconds of HD. And
+  for a byte stream `queue2` limits by bytes only; with 128 MB and no byte limit from the
+  bitrate it held ~200 s.
 - Harbour allows `libglib-2.0` and `libgobject-2.0`, not GStreamer or libsoup.
 
 ## Decision
@@ -70,6 +75,17 @@ picture quality:
   PTS − PCR once on the start segment and set it as playbin's `av-offset`; it is still
   measured and logged, and `ZAPPY_PCR=1` brings that correction back. Checked at the
   phone's output (screen and sound capture against the broadcast): −0.04 … +0.39 s.
+- **Mediathek: 120 s ahead** (since 0.3.1): the hook keeps the `queue2` inside uridecodebin
+  and sets its limits directly: `max-size-time` 120 s, `max-size-bytes` = file size × 120 s ÷
+  show length (a HEAD request gives the size; 4–128 MB, 128 MB until it's known), playback
+  starts at 3 s of it. decodebin's own queues stay at 5 s for files. `bufferedMs()` turns the
+  queue's level into time for the faint line in the seek bar; a download shows its share of
+  the file. HLS (live, Mediathek playlists) keeps the 30 s.
+  The queue runs as a ring buffer in a temp file in the cache (`temp-template`,
+  `ring-buffer-max-size` 256 MB, also on playbin and uridecodebin, 0 for live): it keeps the
+  ranges it loaded and answers a seek into them itself. Full buffer, 6 × +10 s and 3 × −10 s:
+  no new request (without the ring buffer: one per jump). Stale files are removed when the
+  first show plays.
 - **Picture size** set in `PlayerPage.qml`: the `VideoOutput` item is sized to 16:9 (fit, or
   fill when zoomed by a double tap) and stretched horizontally by padded ÷ real height; the
   real height comes from the HLS variant or a `WxH` in an MP4's address.
@@ -85,5 +101,8 @@ picture quality:
 - Live TV is unencrypted: the network sees the channel (with https it saw the broadcaster's
   host name). Public broadcasts, nothing to log in to.
 - Two small range requests more per live start (~70 KB).
+- A Mediathek show holds up to 128 MB in memory while playing (1080p: ~84 MB for 120 s), and
+  a seek beyond the buffer loads again; one HEAD request more per show.
 - Development switches: `ZAPPY_BUFFER_OFF`, `ZAPPY_RELAY_OFF`, `ZAPPY_HTTP2`, `ZAPPY_BUFFER_S`,
-  `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB` (docs/testing.md).
+  `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB`, `ZAPPY_VOD_BUFFER_S`, `ZAPPY_VOD_BUFFER_MB`
+  (docs/testing.md).

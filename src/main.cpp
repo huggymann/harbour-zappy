@@ -122,6 +122,9 @@ int main(int argc, char *argv[])
     dev.insert(QStringLiteral("openFirst"), QString::fromUtf8(qgetenv("ZAPPY_OPEN_FIRST")));
     dev.insert(QStringLiteral("zoom"), QString::fromUtf8(qgetenv("ZAPPY_ZOOM")));
     dev.insert(QStringLiteral("hardStop"), qEnvironmentVariableIsSet("ZAPPY_HARD_STOP"));
+    dev.insert(QStringLiteral("keepControls"), qEnvironmentVariableIsSet("ZAPPY_KEEP_CONTROLS"));
+    dev.insert(QStringLiteral("downloadQuality"), QString::fromUtf8(qgetenv("ZAPPY_DL_QUALITY")));
+    dev.insert(QStringLiteral("frameProbe"), qEnvironmentVariableIsSet("ZAPPY_FRAME_PROBE"));
     ctx->setContextProperty(QStringLiteral("dev"), dev);
     view->setSource(SailfishApp::pathToMainQml());
     view->show();

@@ -190,7 +190,12 @@ void DownloadManager::onReadyRead()
         QTimer::singleShot(0, this, &DownloadManager::next);
         return;
     }
-    if (m_lastSave.elapsed() > 1000) {
+    static const int saveMs = [] {
+        bool ok = false;
+        const int v = qEnvironmentVariableIntValue("ZAPPY_DL_SAVE_MS", &ok);
+        return ok && v > 0 ? v : 1000;
+    }();
+    if (m_lastSave.elapsed() > saveMs) {
         m_lastSave.restart();
         m_db->setDownloadProgress(m_currentId, m_file.pos(), m_total);
     }

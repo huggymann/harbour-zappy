@@ -45,7 +45,7 @@ Page {
             } else if (dev.openFirst === "download-play" || dev.openFirst === "download-play-middle") {
                 // Download, then play while it runs (playing from the growing file).
                 var first = get(0)
-                downloads.start(first, "low")
+                downloads.start(first, dev.downloadQuality || "low")
                 devPlayTimer.show = first
                 devPlayTimer.start()
             } else {

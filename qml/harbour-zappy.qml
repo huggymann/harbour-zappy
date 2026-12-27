@@ -103,12 +103,97 @@ ApplicationWindow {
         playShow(current.show, "", ms, true)
     }
 
+    // Up to where a show is loaded (ms), for the bar in the player; -1 = unknown. A running
+    // download: what is on disk; a local file: all of it; streamed: position + the buffer.
+    function bufferedPosition() {
+        if (!isShow || player.duration <= 0)
+            return -1
+        if (current.quality === "local")
+            return player.duration
+        if (playingPartial) {
+            var f = downloads.downloadedFraction(current.show.id)
+            return f < 0 ? -1 : f * player.duration
+        }
+        var ahead = playerTuning.bufferedMs(player.duration)
+        return ahead < 0 ? -1 : Math.min(player.duration, player.position + ahead)
+    }
+
     // Every seek of a show goes through here.
+    // Seeks close together are merged into one: the hardware decoder (droidvdec) rebuilds its
+    // codec on every seek (drain, stop, new codec), and about 1 seek in 100 MediaCodec aborts
+    // the app (exit 134), 3 s apart as 1.2 s; pausing first didn't help. Fewer seeks, fewer
+    // crashes: the first goes out at once, those within seekGapMs after it become one seek to
+    // the last target (8 taps on +10 s: 2-3 seeks).
+    readonly property int seekGapMs: 1000
+    property real seekPending: -1   // target waiting for the gap
+    property real seekTarget: -1    // last target sent while the gap runs
+
     function seek(ms) {
+        ms = Math.max(0, player.duration > 0 ? Math.min(ms, player.duration) : ms)
+        if (seekGap.running) {
+            seekPending = ms
+            return
+        }
+        sendSeek(ms)
+    }
+
+    // Relative seek (±10 s): counts from a target still on its way, so taps add up.
+    function seekBy(ms) {
+        var from = seekPending >= 0 ? seekPending : seekGap.running && seekTarget >= 0 ? seekTarget
+                                                                                    : player.position
+        seek(from + ms)
+    }
+
+    function sendSeek(ms) {
+        seekTarget = ms
+        seekGap.restart()
         if (playingPartial && !partialCovers(ms))
             leavePartial(ms)
         else
             player.seek(ms)
+    }
+
+    // ZAPPY_FRAME_PROBE=1: how long the GUI thread (which hands the video frames to the
+    // screen) was blocked, every 5 s in the journal.
+    Timer {
+        running: dev.frameProbe
+        interval: 16
+        repeat: true
+        property real last: 0
+        property real since: 0
+        property real maxGap: 0
+        property int stalls: 0
+        onTriggered: {
+            var now = Date.now()
+            if (last > 0) {
+                maxGap = Math.max(maxGap, now - last)
+                if (now - last > 50)
+                    stalls++
+            }
+            last = now
+            if (since === 0)
+                since = now
+            if (now - since >= 5000) {
+                console.info("GUI thread: longest gap " + maxGap + " ms, gaps over 50 ms: " + stalls)
+                maxGap = 0
+                stalls = 0
+                since = now
+            }
+        }
+    }
+
+    Timer {
+        id: seekGap
+        interval: app.seekGapMs
+        onTriggered: {
+            if (app.seekPending >= 0) {
+                var ms = app.seekPending
+                app.seekPending = -1
+                app.sendSeek(ms)
+            } else {
+                app.seekTarget = -1
+            }
+        }
     }
 
     function resumePosition(id) {
@@ -158,6 +243,9 @@ ApplicationWindow {
     property string pendingUrl: ""
     function gentleStop() {
         pendingUrl = ""
+        seekGap.stop()
+        seekPending = -1
+        seekTarget = -1
         if (player.playbackState === MediaPlayer.PlayingState && !dev.hardStop) {
             player.pause()
             stopTimer.restart()
@@ -213,6 +301,9 @@ ApplicationWindow {
         resolveId = -1
         stopTimer.stop()
         pendingUrl = ""
+        seekGap.stop()
+        seekPending = -1
+        seekTarget = -1
         player.stop()
         player.source = ""
         current = null
@@ -293,6 +384,7 @@ ApplicationWindow {
                 return
             app.videoHeight = videoHeight
             playerTuning.setAudioDelay(audioDelayMs)
+            playerTuning.setMedia(playUrl, app.isShow ? (app.current.show.duration || 0) * 1000 : 0)
             if (stopTimer.running) {
                 app.pendingUrl = playUrl
                 return
