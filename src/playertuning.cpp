@@ -25,12 +25,14 @@ struct Config {
     int megabytes = 48;     // per stream: 30 s of an 8.5 Mbit/s 1080p50 variant need ~32 MB
     // Mediathek files: queue2 in front of the demuxer holds this much; decodebin's multiqueue
     // behind it only vodQueueSeconds, so the bar in the player shows nearly all of it.
-    int vodSeconds = 120;
-    int vodMegabytes = 128; // 120 s of a 1080p file at ~8 Mbit/s
+    // queue2 keeps its data in a file in the cache (ring buffer), not in memory.
+    int vodSeconds = 600;
+    int vodMegabytes = 384; // 10 min at ~5 Mbit/s; a 1080p file at ~8 Mbit/s gets ~6 min
     int vodQueueSeconds = 5;
-    // queue2 keeps what it loaded in a file in the cache (ring buffer), so a jump into the
-    // loaded part, forward or back, doesn't load again. 0 = off (a jump drops the buffer).
-    int vodRingMegabytes = 256;
+    // The ring buffer keeps what was loaded, so a jump into the loaded part, forward or back,
+    // doesn't load again. Larger than the buffer, so some of what played stays too.
+    // 0 = off (a jump drops the buffer).
+    int vodRingMegabytes = 512;
 };
 
 Config config()
@@ -65,7 +67,7 @@ bool hasProperty(gpointer object, const char *name)
 }
 
 GObject *playbin = nullptr; // weak
-GObject *queue2 = nullptr;  // weak: uridecodebin's download queue of the current file
+GObject *queue2 = nullptr;  // weak: the download queue in front of the demuxer, current file
 gint64 audioDelay = 0;      // ns
 bool vod = false;           // a progressive http(s) file plays (PlayerTuning::setMedia)
 guint vodBytes = 0;         // its buffer in bytes, once its size is known; 0 = vodMegabytes
@@ -135,10 +137,14 @@ gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params
     // Percent of the full buffer at which playback (re)starts.
     const gint high = qBound(1, c.startSeconds * 100 / c.seconds, 99);
 
-    // Qt's playbin adds a uridecodebin for every source.
-    if (std::strcmp(type, "GstURIDecodeBin") == 0 && G_VALUE_HOLDS_OBJECT(&params[0])) {
+    // Sailfish OS 5.1's Qt uses playbin, which adds a uridecodebin for every source. From 5.2
+    // Qt uses playbin3 (sailfishos/qtmultimedia 9d789544), which adds one uridecodebin3 when
+    // it is created; that adds a urisourcebin per source.
+    if (G_VALUE_HOLDS_OBJECT(&params[0])) {
         GObject *bin = G_OBJECT(g_value_get_object(&params[0]));
-        if (bin && std::strcmp(G_OBJECT_TYPE_NAME(bin), "GstPlayBin") == 0)
+        const char *parent = bin ? G_OBJECT_TYPE_NAME(bin) : "";
+        if ((std::strcmp(type, "GstURIDecodeBin") == 0 && std::strcmp(parent, "GstPlayBin") == 0)
+            || (std::strcmp(type, "GstURIDecodeBin3") == 0 && std::strcmp(parent, "GstPlayBin3") == 0))
             trackPlaybin(bin);
     }
     if (std::strcmp(type, "GstTSDemux") == 0 && ignorePcr() && hasProperty(element, "ignore-pcr"))
@@ -151,7 +157,8 @@ gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params
 
     if (std::strcmp(type, "GstQueue2") == 0 && G_VALUE_HOLDS_OBJECT(&params[0])) {
         GObject *bin = G_OBJECT(g_value_get_object(&params[0]));
-        if (bin && std::strcmp(G_OBJECT_TYPE_NAME(bin), "GstURIDecodeBin") == 0)
+        if (bin && (std::strcmp(G_OBJECT_TYPE_NAME(bin), "GstURIDecodeBin") == 0
+                    || std::strcmp(G_OBJECT_TYPE_NAME(bin), "GstURISourceBin") == 0))
             track(&queue2, element);
     }
     if (std::strcmp(type, "GstURIDecodeBin") == 0 && hasProperty(element, "buffer-duration")) {
@@ -162,6 +169,22 @@ gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params
         g_object_set(element, "use-buffering", TRUE, "buffer-duration", d, "buffer-size", b, NULL);
         if (hasProperty(element, "ring-buffer-max-size"))
             g_object_set(element, "ring-buffer-max-size", vod ? ringBytes(c) : guint64(0), NULL);
+    } else if (std::strcmp(type, "GstURISourceBin") == 0 && hasProperty(element, "ring-buffer-max-size")) {
+        // playbin3: uridecodebin3 sets these before it adds the urisourcebin, playbin3 with Qt's
+        // flags (no BUFFERING) turns use-buffering off. A Mediathek file then gets a queue2 in
+        // front of parsebin only with a ring buffer; it is set up below like uridecodebin's.
+        // Without a ring buffer (ZAPPY_VOD_RING_MB=0) the multiqueue behind parsebin buffers.
+        // Live streams keep playbin3's setup.
+        if (vod) {
+            const guint64 ring = ringBytes(c);
+            g_object_set(element, "ring-buffer-max-size", ring, NULL);
+            if (!ring)
+                g_object_set(element, "use-buffering", TRUE,
+                             "buffer-duration", static_cast<gint64>(c.vodSeconds * Second),
+                             "buffer-size", gint(c.vodMegabytes) << 20, NULL);
+        } else {
+            g_object_set(element, "ring-buffer-max-size", guint64(0), NULL);
+        }
     } else if (std::strcmp(type, "GstDecodeBin") == 0 && hasProperty(element, "max-size-time")) {
         if (vod) {
             // queue2 in front buffers (and reports buffering); the multiqueue only decouples.
@@ -177,10 +200,13 @@ gboolean elementAdded(GSignalInvocationHint *, guint count, const GValue *params
         // uridecodebin's download queue. playbin overwrites uridecodebin's buffer-duration and
         // buffer-size with its own after adding it, so the queue came up with GStreamer's
         // defaults (2 MB): set its limits here. Playback (re)starts at startSeconds.
+        // playbin3: urisourcebin's queue2 in front of parsebin (ring buffer), added without
+        // buffering; it buffers here as uridecodebin's does.
         const gint vodHigh = qBound(1, c.startSeconds * 100 / c.vodSeconds, 99);
         g_object_set(element, "max-size-time", static_cast<guint64>(c.vodSeconds * Second),
                      "max-size-bytes", vodBytes ? vodBytes : guint(c.vodMegabytes) << 20,
-                     "max-size-buffers", 0u, "low-percent", 1, "high-percent", vodHigh, NULL);
+                     "max-size-buffers", 0u, "use-buffering", TRUE, "low-percent", 1,
+                     "high-percent", vodHigh, NULL);
         // Ring buffer in a temp file (removed when the queue closes it): queue2 then keeps the
         // ranges it loaded and answers a seek into them itself instead of a new range request.
         if (ringBytes(c) && hasProperty(element, "ring-buffer-max-size")
@@ -235,7 +261,8 @@ void PlayerTuning::setMedia(const QString &url, qint64 lengthMs)
             ringTemplate = QFile::encodeName(dir.filePath(QStringLiteral("playback-XXXXXX")));
         }
     }
-    // playbin hands this to every uridecodebin; live streams get none.
+    // playbin hands this to every uridecodebin (playbin3 to uridecodebin3, which hands it to
+    // every urisourcebin); live streams get none.
     if (playbin && hasProperty(playbin, "ring-buffer-max-size"))
         g_object_set(playbin, "ring-buffer-max-size", vod ? ringBytes(config()) : guint64(0), NULL);
     if (!vod)

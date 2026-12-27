@@ -31,7 +31,8 @@ Plan, stages and the feature map: `docs/PLAN.md`; decisions: `docs/decisions/`.
 
 ## Facts that cost time to find
 
-- Playback: QtMultimedia → GStreamer playbin with the **legacy** `hlsdemux` and Android's
+- Playback: QtMultimedia → GStreamer playbin (SFOS 5.1) or **playbin3** (SFOS 5.2: Jolla's
+  qtmultimedia 9d789544; uridecodebin3 → urisourcebin → decodebin3) with Android's
   hardware decoders (`droidvdec`). Zappy writes a filtered master playlist to the cache: one
   variant, one audio rendition, absolute URIs (ADR 0002). Several variants → adaptive switching
   → `droidvdec` rebuilds the codec → MediaCodec aborts the app (SIGABRT, exit 134). Audio goes
@@ -45,7 +46,9 @@ Plan, stages and the feature map: `docs/PLAN.md`; decisions: `docs/decisions/`.
   else libsoup 3 pulls MP4s over HTTP/2 at full line speed. The relay runs live over **http**:
   https segments crashed in GStreamer's TLS (gioopenssl `SSL_read`, ~1 start in 3).
   Mediathek MP4s: playbin overwrites uridecodebin's buffer props, so the hook sets the
-  `queue2` inside it directly (120 s, bytes from file size ÷ length: queue2 counts bytes).
+  `queue2` inside it directly (600 s, bytes from file size ÷ length: queue2 counts bytes).
+  playbin3: urisourcebin only adds a queue2 (before parsebin) with `ring-buffer-max-size` > 0;
+  the hook sets that on urisourcebin and the queue2 like uridecodebin's. Test on both versions.
 - A/V: tsdemux would stamp video from the PCR (PTS − PCR varies 0.6–2 s per segment on ARD),
   audio comes from its ID3 time. `PlayerTuning` sets `ignore-pcr` on tsdemux (base class
   property, not on tsdemux's doc page): video from its PTS, like ExoPlayer. `ZAPPY_PCR=1` = old

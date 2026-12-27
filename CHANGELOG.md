@@ -3,6 +3,17 @@
 All notable changes to Zappy. The format follows [Keep a Changelog](https://keepachangelog.com),
 versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.2] - 2026-12-27
+
+- **Mediathek buffer on Sailfish OS 5.2**: from 5.2 the system's Qt plays through GStreamer's
+  playbin3, where Zappy's buffer settings didn't apply: no buffer, no line in the seek bar,
+  and every jump loaded again. Zappy now sets up both pipelines.
+- **Mediathek buffer of 10 minutes** (was 2): the line in the seek bar is now easy to see in
+  a long film. The loaded part stays in a file of up to 512 MB in the app's cache (not in
+  memory), removed when the player closes; jumps within it don't load again. A 1080p show at
+  ~8 Mbit/s gets ~6 minutes (at most 384 MB ahead).
+- Store screenshots in full resolution (1080 × 2520) and large icons in `docs/`.
+
 ## [0.3.1] - 2026-12-27
 
 - **Sound and picture in step, steadily**: the picture is timed from its presentation time

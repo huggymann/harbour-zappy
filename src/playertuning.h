@@ -6,7 +6,8 @@
 
 class QNetworkReply;
 
-// Buffering of QtMultimedia's GStreamer pipeline (playbin → uridecodebin → decodebin's multiqueue).
+// Buffering of QtMultimedia's GStreamer pipeline (playbin → uridecodebin → decodebin's multiqueue;
+// from Sailfish OS 5.2 playbin3 → uridecodebin3 → urisourcebin → decodebin3).
 // Qt 5.6 exposes none of it, and Harbour doesn't allow linking GStreamer, so this hooks GObject's
 // "element-added" signal of GstBin and sets the properties on the elements Qt creates.
 // docs/decisions/0007-buffering.md

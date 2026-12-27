@@ -45,6 +45,12 @@ picture quality:
   puts behind `souphttpsrc` for an MP4 ran with its defaults: 2 MB, a few seconds of HD. And
   for a byte stream `queue2` limits by bytes only; with 128 MB and no byte limit from the
   bitrate it held ~200 s.
+- **Sailfish OS 5.2 uses playbin3** (found in 0.3.2): Jolla's qtmultimedia switched to it
+  (commit 9d789544, for adaptive streams). Its pipeline is playbin3 → uridecodebin3 (created
+  with playbin3) → urisourcebin per source → parsebin, decodebin3. playbin3 turns
+  `use-buffering` off with Qt's flags, and urisourcebin adds a `queue2` only for a ring
+  buffer; the 0.3.1 hook looked for uridecodebin and found nothing, so Mediathek shows had no
+  buffer on 5.2.
 - Harbour allows `libglib-2.0` and `libgobject-2.0`, not GStreamer or libsoup.
 
 ## Decision
@@ -75,17 +81,24 @@ picture quality:
   PTS − PCR once on the start segment and set it as playbin's `av-offset`; it is still
   measured and logged, and `ZAPPY_PCR=1` brings that correction back. Checked at the
   phone's output (screen and sound capture against the broadcast): −0.04 … +0.39 s.
-- **Mediathek: 120 s ahead** (since 0.3.1): the hook keeps the `queue2` inside uridecodebin
-  and sets its limits directly: `max-size-time` 120 s, `max-size-bytes` = file size × 120 s ÷
-  show length (a HEAD request gives the size; 4–128 MB, 128 MB until it's known), playback
+- **Mediathek: 10 min ahead** (120 s in 0.3.1, 600 s since 0.3.2, so the line in the seek bar
+  shows in a long film): the hook keeps the `queue2` inside uridecodebin
+  and sets its limits directly: `max-size-time` 600 s, `max-size-bytes` = file size × 600 s ÷
+  show length (a HEAD request gives the size; 4–384 MB, 384 MB until it's known), playback
   starts at 3 s of it. decodebin's own queues stay at 5 s for files. `bufferedMs()` turns the
   queue's level into time for the faint line in the seek bar; a download shows its share of
   the file. HLS (live, Mediathek playlists) keeps the 30 s.
   The queue runs as a ring buffer in a temp file in the cache (`temp-template`,
-  `ring-buffer-max-size` 256 MB, also on playbin and uridecodebin, 0 for live): it keeps the
+  `ring-buffer-max-size` 512 MB, also on playbin and uridecodebin, 0 for live): it keeps the
   ranges it loaded and answers a seek into them itself. Full buffer, 6 × +10 s and 3 × −10 s:
   no new request (without the ring buffer: one per jump). Stale files are removed when the
   first show plays.
+  playbin3 (SFOS 5.2): the hook tracks playbin3 through its uridecodebin3, sets
+  `ring-buffer-max-size` on each urisourcebin when it is added (uridecodebin3 sets its own
+  values before adding it), and sets up urisourcebin's pre-parsebin `queue2` as above, with
+  `use-buffering`. Without a ring buffer (`ZAPPY_VOD_RING_MB=0`) urisourcebin buffers in its
+  multiqueue behind parsebin (`use-buffering`, 600 s) and the seek bar shows no line. Live
+  streams keep playbin3's own setup there (the 30 s decodebin settings don't apply).
 - **Picture size** set in `PlayerPage.qml`: the `VideoOutput` item is sized to 16:9 (fit, or
   fill when zoomed by a double tap) and stretched horizontally by padded ÷ real height; the
   real height comes from the HLS variant or a `WxH` in an MP4's address.
@@ -101,8 +114,11 @@ picture quality:
 - Live TV is unencrypted: the network sees the channel (with https it saw the broadcaster's
   host name). Public broadcasts, nothing to log in to.
 - Two small range requests more per live start (~70 KB).
-- A Mediathek show holds up to 128 MB in memory while playing (1080p: ~84 MB for 120 s), and
-  a seek beyond the buffer loads again; one HEAD request more per show.
+- A Mediathek show keeps up to 512 MB in a file in the app's cache while playing (the queue's
+  data lives there, not in memory), removed when the player closes; a seek beyond what was
+  loaded loads again; one HEAD request more per show. Up to 10 minutes are loaded ahead,
+  also over mobile data.
 - Development switches: `ZAPPY_BUFFER_OFF`, `ZAPPY_RELAY_OFF`, `ZAPPY_HTTP2`, `ZAPPY_BUFFER_S`,
-  `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB`, `ZAPPY_VOD_BUFFER_S`, `ZAPPY_VOD_BUFFER_MB`
+  `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB`, `ZAPPY_VOD_BUFFER_S`, `ZAPPY_VOD_BUFFER_MB`,
+  `ZAPPY_VOD_RING_MB`
   (docs/testing.md).

@@ -53,8 +53,8 @@ nothing unless set.
 | `ZAPPY_DL_QUALITY=high\|medium\|low` | quality of the `ZAPPY_OPEN_FIRST` download modes (low) |
 | `ZAPPY_FRAME_PROBE=1` | logs every 5 s how long the GUI thread was blocked (stutter) |
 | `ZAPPY_DL_SAVE_MS` | how often a download saves its progress (1000) |
-| `ZAPPY_VOD_BUFFER_S`, `ZAPPY_VOD_BUFFER_MB` | Mediathek buffer (120 s, 128 MB) |
-| `ZAPPY_VOD_RING_MB` | Mediathek ring buffer in the cache (256 MB; 0 = a jump drops the buffer) |
+| `ZAPPY_VOD_BUFFER_S`, `ZAPPY_VOD_BUFFER_MB` | Mediathek buffer (600 s, 384 MB) |
+| `ZAPPY_VOD_RING_MB` | Mediathek ring buffer in the cache (512 MB; 0 = a jump drops the buffer) |
 | `ZAPPY_HARD_STOP=1` | a channel switch stops the player at once, without the pause |
 | `ZAPPY_BUFFER_S`, `ZAPPY_BUFFER_START_S`, `ZAPPY_BUFFER_MB` | buffer length (30), seconds before playback starts (3), MB per stream (48) |
 
@@ -128,7 +128,7 @@ Wi-Fi it runs far ahead).
 held 78–84 MB in uridecodebin's `queue2` (limit 84 MB = 120 s); the line in the seek bar
 stood about 2 min past the handle. Before: 2 MB.
 
-2026-12-27 (first Xperia 10 III, reset, at 192.168.178.100; seeks driven over MPRIS with
+2026-12-27 (first Xperia 10 III, reset; seeks driven over MPRIS with
 `dbus-send`, the service is `org.mpris.MediaPlayer2.harbour-zappy.instanceN`):
 
 - Ring buffer: buffer filled, then 6 × +10 s and 3 × −10 s: 0 new requests (`souphttpsrc`
@@ -142,6 +142,13 @@ stood about 2 min past the handle. Before: 2 MB.
   (`ZAPPY_DL_SAVE_MS=1000000`) one of 82 ms in 100 s; with WAL and `synchronous = NORMAL`
   ≤ 53 ms. CPU 75 % idle throughout: the GUI thread waited for the flash.
 - Das Erste live after the buffer changes: starts, no ring buffer, GUI gaps ≤ 34 ms.
+
+2026-12-27, Sailfish OS 5.2 (Xperia 10 II DualSIM, 5.2.0.22): Qt plays through
+playbin3 (`GST_DEBUG=GST_ELEMENT_FACTORY:4`: playbin3, uridecodebin3, urisourcebin, parsebin,
+decodebin3), 0.3.1 set no Mediathek buffer there (no queue2 at all). With the playbin3 path,
+120 s: queue2 filled to its 49 MB limit; with 600 s / 512 MB ring: "buffer 600 s = 249 MB",
+the cache file 365 MB after 3 min, 3 × +10 s and 5 × −10 s: one `do_seek` (before: one per
+jump), no crash; the line in the seek bar ~10 min past the handle.
 
 Not checked yet: armv7hl and i486 packages on a device or the emulator (they build and pass
 the validator), downloads over mobile data, very long downloads with resume.

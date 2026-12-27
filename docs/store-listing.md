@@ -11,8 +11,10 @@ From the GitHub release `v<version>` (built and validated by CI):
 - `harbour-zappy-<version>-1.armv7hl.rpm`
 - `harbour-zappy-<version>-1.i486.rpm` (only if the store asks for the emulator/x86 build)
 
-Icon: `icons/172x172/harbour-zappy.png` (256 px: `icons/256x256/harbour-zappy.png`).
-Screenshots: `docs/screenshots/live.png`, `mediathek.png`, `show.png` (540 × 1260).
+Icon: `icons/172x172/harbour-zappy.png` (256 px: `icons/256x256/harbour-zappy.png`; 512 and
+1024 px: `docs/icon/harbour-zappy-512.png`, `-1024.png`, from `scripts/make-icons.py`).
+Screenshots: `docs/screenshots/live.png`, `mediathek.png`, `show.png` (1080 × 2520, Xperia 10 II);
+`player.png` (2520 × 1080, landscape: the player with the buffer line).
 
 ## Name and category
 

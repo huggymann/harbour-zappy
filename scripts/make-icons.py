@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Draw the launcher icons (icons/<size>/harbour-zappy.png): a warm red-to-orange rounded square
+"""Draw the launcher icons (icons/<size>/harbour-zappy.png, docs/icon/ for the stores): a warm red-to-orange rounded square
 with a white TV screen, a play mark in it and a small lightning zap. Needs Pillow."""
 import os
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZES = (86, 108, 128, 172, 256)
+STORE_SIZES = (512, 1024)
 SCALE = 4
 
 
@@ -46,4 +47,9 @@ for size in SIZES:
     out = os.path.join(ROOT, "icons", f"{size}x{size}")
     os.makedirs(out, exist_ok=True)
     draw(size).save(os.path.join(out, "harbour-zappy.png"))
+# Large versions for the Jolla Store and Chum listings (not packaged).
+for size in STORE_SIZES:
+    out = os.path.join(ROOT, "docs", "icon")
+    os.makedirs(out, exist_ok=True)
+    draw(size).save(os.path.join(out, f"harbour-zappy-{size}.png"))
 print("icons written")
