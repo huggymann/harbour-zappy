@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 Name:       harbour-zappy
 Summary:    German public television: live streams and Mediathek
-Version:    0.3.2
+Version:    0.3.3
 Release:    1
 License:    GPLv3
 URL:        https://github.com/huggymann/harbour-zappy
@@ -76,6 +76,8 @@ desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/application
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Wed Dec 30 2026 Zappy contributors - 0.3.3-1
+- Mediathek: shows online before their TV date (search; filter switch on the newest list)
 * Sun Dec 27 2026 Zappy contributors - 0.3.2-1
 - Mediathek buffer and seek-bar line on Sailfish OS 5.2 (playbin3); 10 min Mediathek buffer
 * Sun Dec 27 2026 Zappy contributors - 0.3.1-1

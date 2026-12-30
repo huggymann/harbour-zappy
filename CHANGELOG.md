@@ -3,7 +3,7 @@
 All notable changes to Zappy. The format follows [Keep a Changelog](https://keepachangelog.com),
 versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.3.3] - 2026-12-30
 
 - **Online-first shows** ("vorab"): shows the broadcasters put online before their TV date
   (e.g. ZDF series a week ahead) were missing. The search now always finds them; the newest
