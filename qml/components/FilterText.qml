@@ -24,6 +24,10 @@ QtObject {
         else if (f.maxDuration > 0)
             //% "at most %1 min"
             parts.push(qsTrId("zappy-filter-max").arg(f.maxDuration))
+        if (f.future)
+            //: Filter summary: shows online before their TV date are listed too
+            //% "with online-first shows"
+            parts.push(qsTrId("zappy-filter-with-future"))
         return parts.join(" · ")
     }
 }

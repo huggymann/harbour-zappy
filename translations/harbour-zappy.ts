@@ -650,5 +650,23 @@
         <source>Software</source>
         <translation type="unfinished"></translation>
     </message>
+    <message id="zappy-filter-with-future">
+        <source>with online-first shows</source>
+        <extracomment>Filter summary: shows online before their TV date are listed too</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message id="zappy-date-preview">
+        <source>Online first · on TV %1</source>
+        <extracomment>A show online before it is on TV; %1 = its TV date and time</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message id="zappy-filter-future">
+        <source>Online-first shows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message id="zappy-filter-future-description">
+        <source>Shows that are online before their TV date, at the top of the list. The search always finds them.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 </TS>

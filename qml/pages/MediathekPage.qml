@@ -21,6 +21,7 @@ Page {
         channels: filter.channels
         minDuration: filter.minDuration
         maxDuration: filter.maxDuration
+        future: filter.future
         Component.onCompleted: reload()
     }
 
@@ -29,12 +30,14 @@ Page {
         property var channels: []
         property int minDuration: 0
         property int maxDuration: 0
+        property bool future: false
     }
 
     function applyFilter(f) {
         filter.channels = f.channels
         filter.minDuration = f.minDuration
         filter.maxDuration = f.maxDuration
+        filter.future = f.future
         shows.reload()
     }
 
@@ -99,7 +102,8 @@ Page {
                 text: qsTrId("zappy-filter")
                 onClicked: {
                     var dialog = pageStack.push(Qt.resolvedUrl("FilterDialog.qml"), {
-                        channels: filter.channels, minDuration: filter.minDuration, maxDuration: filter.maxDuration
+                        channels: filter.channels, minDuration: filter.minDuration, maxDuration: filter.maxDuration,
+                        future: filter.future, showFuture: true
                     })
                     dialog.accepted.connect(function() { page.applyFilter(dialog) })
                 }

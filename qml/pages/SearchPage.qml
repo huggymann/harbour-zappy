@@ -9,6 +9,7 @@ Page {
     id: page
 
     // The Mediathek page's filter (channels, durations); changed here, used there too.
+    // The search always finds shows online before their TV date: they are labelled.
     property QtObject filter: QtObject {
         property var channels: []
         property int minDuration: 0
@@ -58,6 +59,7 @@ Page {
 
         minDuration: page.filter ? page.filter.minDuration : 0
         maxDuration: page.filter ? page.filter.maxDuration : 0
+        future: true
     }
 
     Timer {

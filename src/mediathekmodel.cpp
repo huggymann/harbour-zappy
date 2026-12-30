@@ -35,7 +35,7 @@ QStringList MediathekModel::availableChannels()
 }
 
 QJsonObject MediathekModel::requestBody(const QString &query, const QStringList &channels, int minMinutes,
-                                        int maxMinutes, int offset, int size)
+                                        int maxMinutes, int offset, int size, bool future)
 {
     QJsonArray queries;
     const QString q = query.trimmed();
@@ -52,9 +52,11 @@ QJsonObject MediathekModel::requestBody(const QString &query, const QStringList 
         {QStringLiteral("queries"), queries},
         {QStringLiteral("sortBy"), QStringLiteral("timestamp")},
         {QStringLiteral("sortOrder"), QStringLiteral("desc")},
-        // Unlike Zapp: entries dated in the future are left out; the index has stray ones
-        // years ahead (2027, 2030 seen on 2026-12-23) that would sit on top of the list.
-        {QStringLiteral("future"), false},
+        // Entries dated after now: shows online before their TV date (ZDF, NDR, ARTE put
+        // hundreds up to weeks ahead) and stray ones years ahead (2030 seen on 2026-12-30).
+        // The search asks for them; the newest list only if its filter says so: they would
+        // sit on top of it.
+        {QStringLiteral("future"), future},
         {QStringLiteral("offset"), offset},
         {QStringLiteral("size"), size},
         {QStringLiteral("duration_min"), qMax(0, minMinutes) * 60},
@@ -96,6 +98,14 @@ void MediathekModel::setMaxDuration(int m)
     emit durationChanged();
 }
 
+void MediathekModel::setFuture(bool f)
+{
+    if (f == m_future)
+        return;
+    m_future = f;
+    emit futureChanged();
+}
+
 void MediathekModel::reload()
 {
     ++m_generation;
@@ -126,7 +136,7 @@ void MediathekModel::request(int offset)
     QNetworkRequest req = Http::request(QUrl(QString::fromLatin1(endpoint)));
     // The API wants the JSON body as text/plain (as Zapp sends it).
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("text/plain"));
-    const QByteArray body = QJsonDocument(requestBody(m_query, m_channels, m_minDuration, m_maxDuration, offset, pageSize))
+    const QByteArray body = QJsonDocument(requestBody(m_query, m_channels, m_minDuration, m_maxDuration, offset, pageSize, m_future))
                                 .toJson(QJsonDocument::Compact);
     QNetworkReply *reply = Http::manager()->post(req, body);
     Http::setTimeout(reply, 20000);

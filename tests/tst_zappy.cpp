@@ -297,6 +297,9 @@ private slots:
         QCOMPARE(q.value("duration_min").toInt(), 1800);
         QCOMPARE(q.value("duration_max").toInt(), 5400);
         QCOMPARE(q.value("offset").toInt(), 60);
+        QCOMPARE(q.value("future").toBool(), false);
+        QCOMPARE(MediathekModel::requestBody(QStringLiteral("marie brand"), QStringList(), 0, 0, 0, 30, true)
+                     .value("future").toBool(), true);
     }
 
     void textColor()

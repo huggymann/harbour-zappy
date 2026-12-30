@@ -74,6 +74,18 @@ function dateTime(seconds) {
     return Qt.formatDate(d, qsTrId("zappy-date-short")) + ", " + Qt.formatTime(d, "hh:mm")
 }
 
+// A show's date; one dated after now is online before its TV date:
+// "Online first · on TV 05/01/2027, 20:15"
+function showDate(seconds) {
+    if (!seconds)
+        return ""
+    if (seconds * 1000 > Date.now())
+        //: A show online before it is on TV; %1 = its TV date and time
+        //% "Online first · on TV %1"
+        return qsTrId("zappy-date-preview").arg(dateTime(seconds))
+    return dateTime(seconds)
+}
+
 function size(bytes) {
     var b = bytes || 0
     if (b >= 1e9)

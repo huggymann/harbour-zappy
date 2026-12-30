@@ -105,8 +105,9 @@ ListItem {
             Label {
                 id: dateLabel
                 anchors.verticalCenter: parent.verticalCenter
-                text: item.show ? Format.dateTime(item.show.timestamp) : ""
-                color: item.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
+                readonly property bool preview: !!item.show && item.show.timestamp * 1000 > Date.now()
+                text: item.show ? Format.showDate(item.show.timestamp) : ""
+                color: preview || item.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeExtraSmall
             }
             Icon {

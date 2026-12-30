@@ -3,6 +3,13 @@
 All notable changes to Zappy. The format follows [Keep a Changelog](https://keepachangelog.com),
 versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- **Online-first shows** ("vorab"): shows the broadcasters put online before their TV date
+  (e.g. ZDF series a week ahead) were missing. The search now always finds them; the newest
+  list shows them if its filter says so (off by default: there are hundreds, weeks ahead).
+  They say "Online first · on TV <date>" instead of the date.
+
 ## [0.3.2] - 2026-12-27
 
 - **Mediathek buffer on Sailfish OS 5.2**: from 5.2 the system's Qt plays through GStreamer's

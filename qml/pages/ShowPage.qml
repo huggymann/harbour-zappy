@@ -103,7 +103,7 @@ Page {
 
                 ChannelBadge { channel: page.show ? page.show.channel : "" }
                 Label {
-                    text: page.show ? Format.dateTime(page.show.timestamp) : ""
+                    text: page.show ? Format.showDate(page.show.timestamp) : ""
                     color: Theme.secondaryHighlightColor
                     font.pixelSize: Theme.fontSizeSmall
                 }
